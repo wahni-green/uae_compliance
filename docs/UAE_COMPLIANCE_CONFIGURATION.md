@@ -46,6 +46,17 @@ Each invoice shows its e-invoice status; the **UAE E-Invoice Log** holds the XML
 
 The company's UAE TIN is the taxpayer. `client_code` is required; a missing one is reported before any call. Use the sandbox until a document has been sent, polled to Cleared and checked in Microvista's portal.
 
+### Omega One
+| Field | Value |
+|---|---|
+| Provider | Omega One |
+| Endpoint URL | the API base, `https://<host>/ords/<alias>/api/v1` |
+| Client ID | not used |
+| Client Secret | the company's API key (`mzk_...`), from *Setup > API Keys* in Omega One |
+| Extra Configuration | optional JSON: `inbound_days` (how far back received invoices are listed, default 30) and `timeout` in seconds (default 60) |
+
+The key belongs to one company in Omega One, so give each company its own row. It needs the scopes `customers:read`, `customers:write`, `items:read`, `items:write`, `invoices:read`, `invoices:write`, `invoices:post` and `purchases:read`. The customer's legal name must be unique among Omega One's customers and suppliers. A posted document in Omega One is final, so use its test company until a document has been sent and shown as sent in Omega One.
+
 ### ClearTax
 | Field | Value |
 |---|---|
