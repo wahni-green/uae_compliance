@@ -129,7 +129,7 @@ class TestOmegaOne(EInvoiceTestCase):
 	def test_lists_are_read_page_by_page(self):
 		pages = [reply([{"id": 1}], paging={"hasMore": True}), page([{"id": 2}])]
 		with patch(REQUEST, side_effect=pages) as request:
-			rows = list(self.provider._pages("/customers", {"q": "x"}))
+			rows = list(self.provider._pages("/customers", {}))
 
 		self.assertEqual([row["id"] for row in rows], [1, 2])
 		self.assertEqual(request.call_args.kwargs["params"]["offset"], 50)
@@ -156,6 +156,26 @@ class TestOmegaOne(EInvoiceTestCase):
 		self.assertEqual(sent["reference"], document.number)
 		self.assertFalse(sent["post"])
 		self.assertEqual(fake.paths()[-1], "POST /sales-invoices/7/post")
+
+	def test_records_are_looked_up_with_search(self):
+		# Omega One's text search is `search`; `q` is refused.
+		document = self.document()
+		fake = FakeOmega(
+			{
+				**self.known_masters(document),
+				("GET", "/sales-invoices"): page([]),
+				("POST", "/sales-invoices"): reply(self.draft(document), status=201),
+				("POST", "/sales-invoices/7/post"): reply({"id": 7}),
+			}
+		)
+		with patch(REQUEST, fake):
+			self.provider.submit(document, "LOG-1")
+
+		searches = {path: kwargs["params"] for method, path, kwargs in fake.calls if method == "GET"}
+		self.assertTrue(all("q" not in params for params in searches.values()))
+		self.assertEqual(searches["/sales-invoices"]["search"], document.number)
+		self.assertEqual(searches["/customers"]["search"], document.model["buyer"]["trn"])
+		self.assertEqual(searches["/items"]["search"], document.model["lines"][0]["name"])
 
 	def test_missing_masters_are_made(self):
 		document = self.document()
@@ -249,7 +269,8 @@ class TestOmegaOne(EInvoiceTestCase):
 		document = self.document()
 		model = {**document.model, "credit_note": {"preceding_number": "SINV-9"}}
 		credit = OutgoingDocument(number="SINV-2", uuid="u", xml=b"", model=model)
-		with patch(REQUEST, FakeOmega({("GET", "/sales-invoices"): page([])})):
+		answers = {("GET", "/sales-invoices"): page([]), ("GET", "/credit-notes"): page([])}
+		with patch(REQUEST, FakeOmega(answers)):
 			self.assertRaises(ProviderRejectedError, self.provider.submit, credit, "LOG-3")
 
 	# ---------------------------------------------------------------- status

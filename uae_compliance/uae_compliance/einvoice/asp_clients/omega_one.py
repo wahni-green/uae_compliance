@@ -5,8 +5,8 @@ posts them, and queues them for Tally, which issues the e-invoice. Behaviour fol
 specification (v1.2); check it against the sandbox once that is available.
 
 - One key per company, sent as `X-Omega-Key`. Settings, in UAE Compliance Settings: Endpoint URL (the
-  API base, `https://<host>/ords/<alias>/api/v1`) and Client Secret (the key). Extra Configuration
-  takes `inbound_days` (default 30) and `timeout` in seconds (default 60).
+  API base, `https://one.omegainfosystems.net/ords/omega/api/v1`) and Client Secret (the key). Extra
+  Configuration takes `inbound_days` (default 30) and `timeout` in seconds (default 60).
 - Invoices name a customer and items that must exist in Omega One, so they are found by TRN and by
   name, and made when missing.
 - An invoice is made as a draft, its totals are compared with ours, and only then posted: a posted
@@ -142,20 +142,10 @@ class OmegaOneASP(ASPClient):
 	def _find_held(self, model: dict, collection: str) -> dict | None:
 		"""The document Omega One already holds for our number: what a retry after a lost answer, or
 		after a draft that was not posted, finds. Idempotency keys only last a day."""
-		if collection == INVOICES:
-			return self._find_by_reference(INVOICES, model["number"])
+		return self._find_by_reference(collection, model["number"])
 
-		original = self._find_by_reference(INVOICES, model["credit_note"]["preceding_number"])
-		if not original:
-			return None
-
-		params = {"customer_id": original["customer"]["id"], "date_from": model["issue_date"]}
-		return self._find_by_reference(CREDIT_NOTES, model["number"], params)
-
-	def _find_by_reference(self, collection: str, number: str, params: dict | None = None) -> dict | None:
-		# Invoices can be searched by reference; credit notes only listed, so the reference is matched here.
-		params = params or {"q": number}
-		for row in self._pages(f"/{collection}", params):
+	def _find_by_reference(self, collection: str, number: str) -> dict | None:
+		for row in self._pages(f"/{collection}", {"search": number}):
 			if number in (row.get("reference"), row.get("number")):
 				return row
 
@@ -166,7 +156,7 @@ class OmegaOneASP(ASPClient):
 	def _customer_id(self, buyer: dict) -> int:
 		"""The customer in Omega One: found by TRN, else by name, else made."""
 		for term in filter(None, (buyer.get("trn"), buyer["legal_name"])):
-			for row in self._pages("/customers", {"q": term}):
+			for row in self._pages("/customers", {"search": term}):
 				if term in (row.get("trn"), row["name"]):
 					return row["id"]
 
@@ -174,7 +164,7 @@ class OmegaOneASP(ASPClient):
 		return made["data"]["id"]
 
 	def _ensure_item(self, line: dict) -> None:
-		if any(row["name"] == line["name"] for row in self._pages("/items", {"q": line["name"]})):
+		if any(row["name"] == line["name"] for row in self._pages("/items", {"search": line["name"]})):
 			return
 
 		self._request("POST", "/items", json=mapping.item_payload(line))
