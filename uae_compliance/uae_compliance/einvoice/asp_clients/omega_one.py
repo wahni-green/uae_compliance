@@ -39,7 +39,7 @@ from uae_compliance.uae_compliance.einvoice.asp_clients import omega_one_mapping
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
 
-PAGE_SIZE = 100
+PAGE_SIZE = 50  # the most Omega One allows: a larger limit is refused with 400
 INVOICES = "sales-invoices"
 CREDIT_NOTES = "credit-notes"
 

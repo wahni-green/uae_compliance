@@ -132,7 +132,7 @@ class TestOmegaOne(EInvoiceTestCase):
 			rows = list(self.provider._pages("/customers", {"q": "x"}))
 
 		self.assertEqual([row["id"] for row in rows], [1, 2])
-		self.assertEqual(request.call_args.kwargs["params"]["offset"], 100)
+		self.assertEqual(request.call_args.kwargs["params"]["offset"], 50)
 
 	# ---------------------------------------------------------------- submit
 
