@@ -50,7 +50,7 @@ The company's UAE TIN is the taxpayer. `client_code` is required; a missing one 
 | Field | Value |
 |---|---|
 | Provider | Omega One |
-| Endpoint URL | the API base: `https://one.omegainfosystems.net/ords/omega/api/v1` |
+| Endpoint URL | the API base, the host only: `https://one.omegainfosystems.net` (not the `/ords/omega/api/v1` path in Omega One's documentation, which returns 404) |
 | Client ID | not used |
 | Client Secret | the company's API key (`mzk_...`), from *Setup > API Keys* in Omega One |
 | Extra Configuration | optional JSON: `inbound_days` (how far back received invoices are listed, default 30) and `timeout` in seconds (default 60) |
