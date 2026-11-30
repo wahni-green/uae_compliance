@@ -1,12 +1,14 @@
 from unittest.mock import patch
 
 import frappe
+from erpnext.controllers.sales_and_purchase_return import make_return_doc
 from frappe.tests.utils import FrappeTestCase
 
 from uae_compliance.tests import (
 	configure_vat_settings,
 	disable_einvoicing,
 	enable_einvoicing,
+	get_customer_address,
 	get_uae_test_company,
 	make_address,
 	make_customer,
@@ -298,27 +300,53 @@ class TestSalesInvoice(FrappeTestCase):
 
 
 class TestCustomerAddressRequired(FrappeTestCase):
+	"""ER Art 59(1)(c): the recipient's address is on a tax invoice only where he is a Registrant. The
+	e-invoice of a business sale needs it too."""
+
 	def setUp(self):
 		self.company = get_uae_test_company()
 		configure_vat_settings(self.company)
 		make_item("_Test Std Item")
-		make_customer("_Test UAE No Address Customer")
-		make_customer("_Test UAE Address Customer")
+		self.walk_in = make_customer("_Test UAE Walk-in Customer")
+		self.registered = make_customer("_Test UAE Registered Customer", trn="100123456789003")
+		self.business = make_customer("_Test UAE Business Customer")
+		self.consumer = make_customer("_Test UAE Consumer Customer")
+		frappe.db.set_value("Customer", self.consumer.name, "customer_type", "Individual")
 
-	def draft(self, customer="_Test UAE No Address Customer", **kwargs):
+	def draft(self, customer, **kwargs):
 		doc = make_sales_invoice(
-			[{"item_code": "_Test Std Item"}], customer=customer, uae_emirate="Dubai", **kwargs
+			[{"item_code": "_Test Std Item"}], customer=customer.name, uae_emirate="Dubai", **kwargs
 		)
 		doc.customer_address = kwargs.get("customer_address")
 		return doc.insert()
 
-	def test_an_invoice_without_an_address_cannot_be_submitted(self):
-		doc = self.draft()
-		self.assertRaises(frappe.ValidationError, doc.submit)
+	def enable_einvoicing(self):
+		previous = enable_einvoicing(self.company)
+		self.addCleanup(disable_einvoicing, self.company, previous)
 
-	def test_an_invoice_with_an_address_can_be_submitted(self):
-		from uae_compliance.tests import get_customer_address
+	def test_a_sale_to_an_unregistered_customer_needs_no_address(self):
+		self.draft(self.walk_in).submit()
 
-		customer = "_Test UAE Address Customer"
-		doc = self.draft(customer=customer, customer_address=get_customer_address(customer))
+	def test_a_sale_to_a_registered_customer_needs_an_address(self):
+		self.assertRaises(frappe.ValidationError, self.draft(self.registered).submit)
+
+	def test_a_sale_to_a_registered_customer_with_an_address_can_be_submitted(self):
+		address = get_customer_address(self.registered.name)
+		self.draft(self.registered, customer_address=address).submit()
+
+	def test_an_e_invoiced_sale_needs_an_address(self):
+		self.enable_einvoicing()
+		self.assertRaises(frappe.ValidationError, self.draft(self.business).submit)
+
+	def test_a_consumer_sale_needs_no_address_even_when_e_invoicing(self):
+		self.enable_einvoicing()
+		doc = self.draft(self.consumer)
 		doc.submit()
+		self.assertEqual(doc.uae_einvoice_applicable, 0)
+
+	def test_a_credit_note_follows_the_same_rule(self):
+		invoice = self.draft(self.walk_in)
+		invoice.submit()
+		credit_note = make_return_doc("Sales Invoice", invoice.name)
+		credit_note.uae_credit_note_reason = "Returned"
+		credit_note.insert().submit()
