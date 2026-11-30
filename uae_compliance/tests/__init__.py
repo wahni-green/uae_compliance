@@ -185,7 +185,14 @@ def make_customer(name: str, trn: str | None = None):
 		doc.save()
 		return doc
 
-	return frappe.get_doc({"doctype": "Customer", "customer_name": name, "uae_trn": trn}).insert()
+	return frappe.get_doc(
+		{"doctype": "Customer", "customer_name": name, "uae_trn": trn, "customer_group": get_customer_group()}
+	).insert()
+
+
+def get_customer_group() -> str:
+	"""The test run resets the default Customer Group to the root group, which ERPNext rejects."""
+	return frappe.db.get_value("Customer Group", {"is_group": 0})
 
 
 def make_address(

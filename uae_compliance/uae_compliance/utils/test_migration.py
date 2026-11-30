@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from uae_compliance.tests import get_uae_test_company
+from uae_compliance.tests import get_customer_group, get_uae_test_company
 from uae_compliance.uae_compliance.utils.migration import (
 	backfill_draft_item_rows,
 	migrate_master_data,
@@ -25,7 +25,12 @@ def _make_item(code: str):
 class TestMasterDataMigration(FrappeTestCase):
 	def test_customer_tax_id_becomes_trn(self):
 		customer = frappe.get_doc(
-			{"doctype": "Customer", "customer_name": "_Test Mig Cust", "tax_id": "100-1234-5678-9003"}
+			{
+				"doctype": "Customer",
+				"customer_name": "_Test Mig Cust",
+				"customer_group": get_customer_group(),
+				"tax_id": "100-1234-5678-9003",
+			}
 		).insert()
 
 		migrate_master_data()
@@ -34,7 +39,12 @@ class TestMasterDataMigration(FrappeTestCase):
 
 	def test_invalid_tax_id_is_not_copied(self):
 		customer = frappe.get_doc(
-			{"doctype": "Customer", "customer_name": "_Test Mig Bad", "tax_id": "NOT-A-TRN"}
+			{
+				"doctype": "Customer",
+				"customer_name": "_Test Mig Bad",
+				"customer_group": get_customer_group(),
+				"tax_id": "NOT-A-TRN",
+			}
 		).insert()
 
 		migrate_master_data()
@@ -48,7 +58,13 @@ class TestMasterDataMigration(FrappeTestCase):
 class TestDraftRowBackfill(FrappeTestCase):
 	def _make_draft_sales_order(self, item_code, **row):
 		company = get_uae_test_company()
-		customer = frappe.get_doc({"doctype": "Customer", "customer_name": "_Test Backfill Cust"}).insert()
+		customer = frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": "_Test Backfill Cust",
+				"customer_group": get_customer_group(),
+			}
+		).insert()
 		return frappe.get_doc(
 			{
 				"doctype": "Sales Order",
