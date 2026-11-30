@@ -4,6 +4,7 @@ from frappe.utils import date_diff, flt, getdate
 
 from uae_compliance.uae_compliance.constants import TAX_INVOICE_ISSUE_DAYS
 from uae_compliance.uae_compliance.constants.einvoice import STATUS_INVALID
+from uae_compliance.uae_compliance.einvoice.scope import get_setting_if_required
 from uae_compliance.uae_compliance.overrides.sales_schemes import (
 	validate_margin_scheme,
 	validate_tourist_refund,
@@ -242,13 +243,23 @@ def validate_credit_note_reason(doc) -> None:
 
 
 def validate_customer_address(doc) -> None:
-	"""The buyer's address is part of a tax invoice and of the e-invoice. It is chosen on the invoice:
-	the customer's primary address is not assumed."""
-	if not doc.get("customer_address"):
-		frappe.throw(
-			_("Select the Customer Address: it is required on a UAE invoice."),
-			title=_("Customer Address Missing"),
-		)
+	"""A registered buyer's address is part of a tax invoice (ER Art 59(1)(c), Art 60(1)(c)), and of
+	the e-invoice. An unregistered buyer's is not, so a counter sale to a walk-in needs none. It is
+	chosen on the invoice: the customer's primary address is not assumed."""
+	if doc.get("customer_address") or not is_customer_address_required(doc):
+		return
+
+	frappe.throw(
+		_("Select the Customer Address: it is required for a customer with a TRN or an e-invoice."),
+		title=_("Customer Address Missing"),
+	)
+
+
+def is_customer_address_required(doc) -> bool:
+	if frappe.db.get_value("Customer", doc.get("customer"), "uae_trn"):
+		return True
+
+	return bool(get_setting_if_required(doc))
 
 
 def validate_exemption_reasons(doc) -> None:
