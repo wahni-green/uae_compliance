@@ -5,9 +5,9 @@ posts them, and queues them for Tally, which issues the e-invoice. Behaviour fol
 specification (v1.2); check it against the sandbox once that is available.
 
 - One key per company, sent as `X-Omega-Key`. Settings, in UAE Compliance Settings: Endpoint URL (the
-  API base, `https://one.omegainfosystems.net`: the host itself, as the `/ords/omega/api/v1` path in
-  Omega One's documentation returns 404 for a key) and Client Secret (the key). Extra
-  Configuration takes `inbound_days` (default 30) and `timeout` in seconds (default 60).
+  full API base, `https://one.omegainfosystems.net/ords/omega/api/v1`; the host alone answers 404 for
+  every call) and Client Secret (the key). Extra Configuration takes `inbound_days` (default 30) and
+  `timeout` in seconds (default 60).
 - Invoices name a customer and items that must exist in Omega One, so they are found by TRN and by
   name, and made when missing.
 - An invoice is made as a draft, its totals are compared with ours, and only then posted: a posted
