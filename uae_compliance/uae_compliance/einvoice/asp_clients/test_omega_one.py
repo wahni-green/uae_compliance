@@ -11,6 +11,7 @@ from uae_compliance.exceptions import (
 )
 from uae_compliance.uae_compliance.constants.einvoice import (
 	STATUS_CLEARED,
+	STATUS_DELIVERED,
 	STATUS_REJECTED,
 	STATUS_SUBMITTED,
 )
@@ -214,7 +215,13 @@ class TestOmegaOne(EInvoiceTestCase):
 
 	def test_a_retry_finds_the_posted_invoice_instead_of_making_another(self):
 		document = self.document()
-		held = self.draft(document, status="posted", tallyStatus="sent", reference=document.number)
+		held = self.draft(
+			document,
+			status="posted",
+			tallyStatus="sent",
+			einvoiceStatus="reported",
+			reference=document.number,
+		)
 		fake = FakeOmega({("GET", "/sales-invoices"): page([held])})
 		with patch(REQUEST, fake):
 			result = self.provider.submit(document, "LOG-2")
@@ -279,18 +286,28 @@ class TestOmegaOne(EInvoiceTestCase):
 		for document, status in (
 			({"tallyStatus": "draft"}, STATUS_SUBMITTED),
 			({"tallyStatus": "queued"}, STATUS_SUBMITTED),
-			({"tallyStatus": "sent"}, STATUS_CLEARED),
-			({"tallyStatus": "failed", "tallyMessage": "No TRN"}, STATUS_REJECTED),
+			({"tallyStatus": "sent"}, STATUS_SUBMITTED),
+			({"tallyStatus": "sent", "einvoiceStatus": "waiting"}, STATUS_SUBMITTED),
+			({"tallyStatus": "sent", "einvoiceStatus": "accepted"}, STATUS_DELIVERED),
+			({"tallyStatus": "sent", "einvoiceStatus": "reported"}, STATUS_CLEARED),
+			({"tallyStatus": "failed", "tallyMessage": "No TRN"}, STATUS_SUBMITTED),
 			({"tallyStatus": "cancelled"}, STATUS_REJECTED),
-			({"tallyStatus": "sent", "einvoice": {"status": "rejected", "message": "FTA"}}, STATUS_REJECTED),
-			({"tallyStatus": "sent", "einvoice": {"status": "submitted"}}, STATUS_SUBMITTED),
+			(
+				{"tallyStatus": "sent", "einvoiceStatus": "rejected", "einvoiceMessage": "VAL1186"},
+				STATUS_REJECTED,
+			),
 		):
 			self.assertEqual(mapping.map_status(document)[0], status, document)
 
-		self.assertEqual(mapping.map_status({"tallyStatus": "failed", "tallyMessage": "No TRN"})[1], "No TRN")
+		self.assertIn("No TRN", mapping.map_status({"tallyStatus": "failed", "tallyMessage": "No TRN"})[1])
+		self.assertIn("Correct it in Omega One", mapping.map_status({"tallyStatus": "failed"})[1])
+		rejected = {"tallyStatus": "sent", "einvoiceStatus": "rejected", "einvoiceMessage": "VAL1186"}
+		self.assertEqual(mapping.map_status(rejected)[1], "VAL1186")
 
 	def test_get_status_reads_the_document(self):
-		fake = FakeOmega({("GET", "/credit-notes/8"): reply({"tallyStatus": "sent"})})
+		fake = FakeOmega(
+			{("GET", "/credit-notes/8"): reply({"tallyStatus": "sent", "einvoiceStatus": "reported"})}
+		)
 		with patch(REQUEST, fake):
 			self.assertEqual(self.provider.get_status("credit-notes/8").status, STATUS_CLEARED)
 

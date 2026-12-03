@@ -10,14 +10,21 @@ from frappe.utils import cint, flt
 
 from uae_compliance.uae_compliance.constants.einvoice import (
 	STATUS_CLEARED,
+	STATUS_DELIVERED,
 	STATUS_REJECTED,
 	STATUS_SUBMITTED,
 )
 
 # Omega One names the emirates by two letters, PINT AE by three.
 EMIRATE_CODES = {"AUH": "AD", "DXB": "DU", "SHJ": "SH", "AJM": "AJ", "UAQ": "UQ", "RAK": "RK", "FUJ": "FU"}
-# Omega One's own words for the e-invoice, once it gives them (section 8 of its partner document).
-EINVOICE_STATUSES = {"accepted": STATUS_CLEARED, "rejected": STATUS_REJECTED, "submitted": STATUS_SUBMITTED}
+# What e-invoicing said (`einvoiceStatus`): accepted is sent with the FTA's copy on its way, reported is
+# final, rejected is a refusal.
+EINVOICE_STATUSES = {
+	"waiting": STATUS_SUBMITTED,
+	"accepted": STATUS_DELIVERED,
+	"reported": STATUS_CLEARED,
+	"rejected": STATUS_REJECTED,
+}
 CREDIT_NOTE_TYPE_CODES = ("381", "81")
 TOLERANCE = 0.01
 
@@ -119,18 +126,18 @@ def totals_differ(model: dict, document: dict) -> str:
 def map_status(document: dict) -> tuple[str, str]:
 	"""Our status and the text to show for an Omega One document.
 
-	Tally accepting a document (`sent`) is the end of what Omega One reports, so it counts as Cleared,
-	unless the document carries the e-invoice's own status, which then decides."""
-	einvoice = document.get("einvoice") or {}
-	if einvoice.get("status") in EINVOICE_STATUSES:
-		return EINVOICE_STATUSES[einvoice["status"]], einvoice.get("message") or ""
-
+	Tally creating a document (`sent`) is not e-invoicing accepting it: once Tally has it, the status
+	is e-invoicing's own answer, and until it answers the document stays Submitted. A refusal by Tally
+	stays Submitted: the document is corrected in Omega One, under the same number, and goes on."""
 	message = document.get("tallyMessage") or ""
 	tally = document.get("tallyStatus")
 	if tally == "sent":
-		return STATUS_CLEARED, message
+		status = EINVOICE_STATUSES.get(document.get("einvoiceStatus"), STATUS_SUBMITTED)
+		return status, document.get("einvoiceMessage") or message
 	if tally == "failed":
-		return STATUS_REJECTED, message or _("Tally refused the document")
+		return STATUS_SUBMITTED, _(
+			"Tally refused the document: {0}. Correct it in Omega One; this status updates once it is accepted."
+		).format(message or _("no reason given"))
 	if tally == "cancelled":
 		return STATUS_REJECTED, _("Cancelled in Omega One")
 
