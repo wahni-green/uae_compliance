@@ -1,6 +1,6 @@
 # Phase 10 – Omega One webhooks
 
-Omega One tells us when a document changes, so a status or a received purchase invoice shows within a minute instead of at the next poll. The provider's documents are kept locally in `asp/omega-one/` (not committed): `Omega_One_Sales_Integration_API.md` (v1.6, section 7 and 7.6) and the OpenAPI file. Polling stays as the backstop (see [Phase 6](phase-6-einvoicing-pint-ae.md) and the architecture doc).
+Omega One tells us when a document changes, so a status or a received purchase invoice usually shows sooner than at the next poll. The provider's documents are kept locally in `asp/omega-one/` (not committed): `Omega_One_Sales_Integration_API.md` (v1.6, section 7 and 7.6) and the OpenAPI file. Polling stays as the backstop (see [Phase 6](phase-6-einvoicing-pint-ae.md) and the architecture doc).
 
 ## How it works
 - A notice is a short signed call: `X-Omega-Event`, `X-Omega-Delivery`, `X-Omega-Timestamp` and `X-Omega-Signature` (`sha256=` plus the hex HMAC-SHA256 of `<timestamp>.<raw body>` with the webhook's signing secret). The body names the record (`id`, `type`, `reference`, `url`) and carries no more than that.
