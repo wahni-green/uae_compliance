@@ -61,6 +61,17 @@ The key belongs to one company in Omega One, so give each company its own row. I
 
 **Webhooks (optional).** Omega One can tell us when a document changes or a purchase invoice arrives, so the status usually shows sooner than at the next poll (how soon depends on Omega One and the background queue). The site must be reachable over public HTTPS, and Omega must open its host first (otherwise registration says to ask Omega to open it). The key also needs the scope `webhooks:manage`. Save the row, then press **Register Webhook**: the secret is stored and Omega One's test call is shown. Pressing it again for the same address gives the webhook a new secret. Omega One allows 3 active webhooks per client. Polling stays on as the backstop; a development site without public HTTPS stays on polling alone.
 
+### Tronstride
+| Field | Value |
+|---|---|
+| Provider | Tronstride |
+| Endpoint URL | the API base: `https://app.aigentrix.ai/external/api/v1` |
+| Client ID | the company's numeric id at Tronstride (the `id` from `GET /companies`), not a name or a code |
+| Client Secret | the organisation's API key (`X-API-KEY`), from *Settings > API Keys* in Tronstride |
+| Extra Configuration | optional JSON: `inbound_days` (how far back received invoices are listed, default 30) and `timeout` in seconds (default 60) |
+
+The Environment of the row decides where an invoice goes: Sandbox is Tronstride's `SANDBOX` (the Peppol test network, nothing real is sent) and Production is `LIVE`. An entry that Tronstride reports in another environment than the row's is not submitted, but the sandbox does not report it, so the check does not apply there: confirm the company's default environment in Tronstride. Use the sandbox until an invoice and a credit note have reached Delivered and Cleared. Webhooks are not used yet: the scheduler polls.
+
 ### ClearTax
 | Field | Value |
 |---|---|
