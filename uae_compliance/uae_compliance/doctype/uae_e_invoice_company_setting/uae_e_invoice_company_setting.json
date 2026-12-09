@@ -98,13 +98,13 @@
    "fieldtype": "Data",
    "label": "Webhook URL",
    "read_only": 1,
-   "depends_on": "eval:doc.provider=='Omega One'"
+   "depends_on": "eval:['Omega One', 'KGRN'].includes(doc.provider)"
   },
   {
    "fieldname": "webhook_secret",
    "fieldtype": "Password",
    "label": "Webhook Secret",
-   "depends_on": "eval:doc.provider=='Omega One'"
+   "depends_on": "eval:['Omega One', 'KGRN'].includes(doc.provider)"
   },
   {
    "fieldname": "register_webhook",

@@ -1,3 +1,9 @@
+// The module of each provider that receives calls from it: the address it is to call is built from it.
+const WEBHOOK_MODULES = {
+	"Omega One": "omega_one_webhook",
+	KGRN: "kgrn_webhook",
+};
+
 // What each provider reads from the Extra Configuration, with placeholder values to replace. Keys that
 // would change behaviour when left as a sample (the ClearTax trn and branch) are left out.
 const EXTRA_CONFIG_TEMPLATES = {
@@ -21,8 +27,12 @@ frappe.ui.form.on("UAE Compliance Settings", {
 
 frappe.ui.form.on("UAE E-Invoice Company Setting", {
 	form_render(frm, cdt, cdn) {
-		// Where Omega One is to call, as the server builds it in webhook_url().
+		// Where the provider is to call: this site, or the `webhook_base_url` of the Extra Configuration.
 		const row = locals[cdt][cdn];
+		const module = WEBHOOK_MODULES[row.provider];
+		if (!module) {
+			return;
+		}
 		let extra = {};
 		try {
 			extra = JSON.parse(row.extra_config || "{}");
@@ -30,7 +40,7 @@ frappe.ui.form.on("UAE E-Invoice Company Setting", {
 			// Unreadable Extra Configuration: show the site's own address.
 		}
 		const base = (extra.webhook_base_url || frappe.urllib.get_base_url()).replace(/\/+$/, "");
-		row.webhook_url = `${base}/api/method/uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook.receive?setting=${cdn}`;
+		row.webhook_url = `${base}/api/method/uae_compliance.uae_compliance.einvoice.asp_clients.${module}.receive?setting=${cdn}`;
 		frm.fields_dict.companies.grid.refresh();
 	},
 

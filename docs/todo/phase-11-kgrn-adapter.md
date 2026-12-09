@@ -2,7 +2,7 @@
 
 A fourth provider next to Microvista, ClearTax and Omega One, behind the same `ASPClient` interface (see [Phase 6](phase-6-einvoicing-pint-ae.md) and the architecture doc). The provider's documents are kept locally in `asp/kgrn/` (not committed): `README.md`, `AR Integration/KGRN-Outbound-API-v2.md`, `AP Integration/KGRN-AP-Delivery-v2.md`, the field references, the code lists and sample requests.
 
-**Status: mapper and `submit` built** (branch `feat/kgrn-adapter`), from the documents only. Nothing has been run against a KGRN endpoint. `get_status`, `validate_credentials`, `fetch_inbound` and the inbound receiver wait for KGRN's answers below. Do not enable the adapter for a production company before `get_status` is real.
+**Status: built as far as KGRN's documents allow** (branch `feat/kgrn-adapter`, PR 39): the mapper, `submit`, the inbound receiver, the settings and the docs. Nothing has been run against a KGRN endpoint. `get_status`, `validate_credentials` and `fetch_inbound` wait for KGRN's answers below (the adapter has stubs that say so). Do not enable the adapter for a production company before `get_status` is real.
 
 ## How KGRN works
 - **Format:** KGRN takes the invoice as JSON in the UAE PINT V2.0 structure: 217 nested fields with fixed names. It builds the UBL XML itself, validates it, and sends it to its Peppol Access Point. It does not take our XML, so the adapter uses `OutgoingDocument.model`. Our own builder and validators still run first.
@@ -41,34 +41,34 @@ The documents do not answer these, and the build depends on them.
 - [ ] A rejected number is never sent again, as for the other providers (decided in [Phase 9](phase-9-cleartax-adapter.md)). KGRN would allow a corrected resend of a draft, but the log's Retry stays gone for Rejected. A `VALIDATION_FAILED` that is caught by our own validators first never reaches KGRN
 
 ## Inbound push receiver
-- [ ] `asp_clients/kgrn_webhook.py`, modelled on `omega_one_webhook.py`: a guest-allowed method with the company row in the URL, so the receiver finds the credential before it checks it
-- [ ] Authentication: Bearer token chosen by us, stored encrypted as `webhook_secret` on UAE E-Invoice Company Setting (the field Omega One already uses), compared in constant time. Answer 401 on a mismatch and 410 when the row is disabled or is no longer KGRN
-- [ ] Read the raw body as JSON, then queue the work and answer 2xx at once. `erp.webhook.test` is answered 2xx and nothing else
-- [ ] A document becomes an `InboundDocument` with `provider_reference` from `X-KGRN-Record-Id` and `model` from the 217 fields, mapped to the keys of `inbound.parse_document`. Repeated deliveries are skipped by reference, as for the other providers
-- [ ] Match the entity by `X-KGRN-Entity-Trn` against the company's TRN, and refuse a delivery for another entity
-- [ ] Settings: a read-only webhook URL and the token to paste into the KGRN portal. There is no registration call, so no "Register Webhook" button. KGRN staff set the endpoint and the auth scheme, and tick "Use API v2 payload"
+- [x] `asp_clients/kgrn_webhook.py`, modelled on `omega_one_webhook.py`: a guest-allowed method with the company row in the URL, so the receiver finds the credential before it checks it
+- [x] Authentication: Bearer token chosen by us, stored encrypted as `webhook_secret` on UAE E-Invoice Company Setting (the field Omega One already uses), compared in constant time. Answer 401 on a mismatch and 410 when the row is disabled or is no longer KGRN
+- [x] Read the raw body as JSON, then queue the work and answer 2xx at once. `erp.webhook.test` is answered 2xx and nothing else
+- [x] A document becomes an `InboundDocument` with `provider_reference` from `X-KGRN-Record-Id` and `model` from the 217 fields (`kgrn_inbound_mapping.py`), mapped to the keys of `inbound.parse_document`. KGRN sends no document UUID, so the Peppol instance ID (`X-KGRN-Instance-Id`) stands in. The whole delivered invoice is kept in the model, so the log holds it. Repeated deliveries are skipped by reference (`inbound.receive_pushed`, under the same lock as a fetch)
+- [x] Match the entity by `X-KGRN-Entity-Trn` against the company's TRN, and refuse a delivery for another entity
+- [x] Settings: a read-only webhook URL and the token (Webhook Secret) to paste into the KGRN portal; the fields show for KGRN as well as Omega One. There is no registration call, so no "Register Webhook" button. KGRN staff set the endpoint and the auth scheme, and tick "Use API v2 payload"
 
 ## Known limits to guard
-- [ ] **Deemed supply (`01000000`):** the Access Point answers `BYPASSED`, and KGRN stores the invoice as rejected although it was accepted and consumed quota. KGRN has this open. Until it decides, do not mark such an invoice Rejected from the status text alone: check `peppol.status` and keep it Submitted with a note. Confirm the final behaviour with KGRN
-- [ ] **Margin scheme (`00100000`):** no document-level allowance or charge (a rule-set contradiction, `ibr-116-ae` against `ibr-114/115-ae`). The builder refuses it today for the other providers only if the rule applies there; check, and add a clear message that asks for the discount on the line
-- [ ] **Seller electronic address:** KGRN sends the Peppol ID registered to the token, not ours. Check that ours matches, and warn in the company check when it does not
-- [ ] **Seller TRN:** `SellerTaxidentifier` must name the taxpayer that owns the token (rule `AE-SELLER-TRN`). Add a check at save time
-- [ ] **Line period:** a line period must lie inside the invoicing period (`ibr-085`)
+- [x] **Deemed supply (`01000000`):** the Access Point answers `BYPASSED`, and KGRN stores the invoice as rejected although it was accepted and consumed quota. KGRN has this open. Until it decides, do not mark such an invoice Rejected from the status text alone: check `peppol.status` and keep it Submitted with a note. Confirm the final behaviour with KGRN
+- [x] **Margin scheme (`00100000`):** no document-level allowance or charge (a rule-set contradiction). Nothing to build: the model has no document-level allowance or charge, as the builder refuses charges and discounts outside the item rows (`_refuse_untracked_amounts`), and a discount sits on the line
+- [ ] **Seller electronic address:** KGRN sends the Peppol ID registered to the token, not ours. Documented in the configuration guide; a check cannot be built without a call that tells us the registered ID
+- [ ] **Seller TRN:** `SellerTaxidentifier` must name the taxpayer that owns the token (rule `AE-SELLER-TRN`). Not checked here: it needs a call that tells us whose token it is. KGRN refuses a mismatch with a rule failure that is shown in the log
+- [x] **Line period:** a line period must lie inside the invoicing period (`ibr-085`). Not applicable: the model has no line periods
 - [ ] **Self-billing (389, 261):** supported by KGRN. Still on hold in this app ([Phase 6](phase-6-einvoicing-pint-ae.md)), so out of scope here
 
 ## Tests
 - [x] `test_kgrn.py`: 23 tests (the mapper and every outcome of a send; the `API-Structure.json` check is skipped when the documents are not on the machine); recorded responses for created, updated, cleared, `VALIDATION_FAILED`, `PEPPOL_REJECTED`, `PEPPOL_QUEUED`, `ALREADY_SUBMITTED`, each 401 code, 503, a timeout and a batch of 207
 - [ ] `to_payload` checked against the nine sample requests in `asp/kgrn/AR Integration/Samples/` (field names and the 16 numeric types), one per transaction type, and a credit note with its billing reference
-- [ ] `test_kgrn_webhook.py`: valid and wrong token, a disabled row (410), the test event, an invoice and a credit note, a repeated delivery, an entity with another TRN, an empty array in a line
-- [ ] The three slots KGRN leaves empty on delivery (`InvoiceObjectId`, `SellerCode`, `BuyerSchemeIdentifier`) are read from their other places (the documents name them), and the two normalised values (`mimeCode`, the scheme-qualified buyer address) are read back
+- [x] `test_kgrn_webhook.py`: valid and wrong token, a disabled row (410), the test event, an invoice and a credit note, a repeated delivery, an entity with another TRN, an empty array in a line
+- [x] The scheme-qualified electronic addresses of a delivery (`0235:1010101011`) are read without the scheme. The three slots KGRN leaves empty (`InvoiceObjectId`, `SellerCode`, `BuyerSchemeIdentifier`) are not read: the log needs none of them
 - [ ] A sandbox script run by hand through the adapter, once UAT access exists: every document type the builder supports, as was done for ClearTax. It uses new numbers each time
 
 ## Documentation
-- [ ] Architecture doc: a provider section for KGRN
-- [ ] Configuration doc: the settings, the endpoint hosts, the token, and the inbound URL and token for KGRN staff
-- [ ] Verification doc: the sandbox findings and the answers to the questions above
-- [ ] User guide: what Submitted means while KGRN retries, and the deemed supply note
-- [ ] Remaining work list in [README.md](README.md)
+- [x] Architecture doc: a provider section for KGRN
+- [x] Configuration doc: the settings, the endpoint hosts, the token, and the inbound URL and token for KGRN staff
+- [x] Verification doc: section 10 (the sandbox findings and the answers to the questions above are still to be added)
+- [x] User guide: what Submitted means while KGRN retries, and the deemed supply note
+- [x] Remaining work list in [README.md](README.md)
 
 ## Risks and open points
 - The scope is the same as for the other providers, but the status path is not known. If KGRN has no way to read a status, the adapter can only report what the send answered.

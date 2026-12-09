@@ -86,7 +86,21 @@ def receive(company: str) -> int:
 	if not row:
 		return 0
 
-	known = set(
+	known = _known_references(company, row)
+	received = 0
+	for document in get_client(company).fetch_inbound(known):
+		if document.provider_reference in known:
+			continue
+
+		_log_document(company, document)
+		known.add(document.provider_reference)
+		received += 1
+
+	return received
+
+
+def _known_references(company: str, row) -> set[str]:
+	return set(
 		frappe.get_all(
 			LOG,
 			filters={
@@ -98,16 +112,19 @@ def receive(company: str) -> int:
 			pluck="provider_reference",
 		)
 	)
-	received = 0
-	for document in get_client(company).fetch_inbound(known):
-		if document.provider_reference in known:
-			continue
+
+
+def receive_pushed(company: str, document) -> bool:
+	"""Log a document the provider delivered to us, unless it is logged already. Returns whether it was
+	new. It takes the same lock as `receive_one_at_a_time`, as a delivery may arrive during a fetch."""
+	with filelock(f"uae_inbound_{scrub(company)}", timeout=300):
+		row = get_company_setting(company)
+		if not row or document.provider_reference in _known_references(company, row):
+			return False
 
 		_log_document(company, document)
-		known.add(document.provider_reference)
-		received += 1
-
-	return received
+		frappe.db.commit()  # nosemgrep
+		return True
 
 
 def receive_one_at_a_time(company: str) -> int:
