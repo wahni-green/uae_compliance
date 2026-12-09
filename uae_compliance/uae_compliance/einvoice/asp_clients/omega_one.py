@@ -208,7 +208,7 @@ class OmegaOneASP(ASPClient):
 
 	def _customer_id(self, buyer: dict) -> int:
 		"""The customer in Omega One: found by TRN, else by name, else made."""
-		for term in filter(None, (buyer.get("trn"), buyer["legal_name"])):
+		for term in [term for term in (buyer.get("trn"), buyer["legal_name"]) if term]:
 			for row in self._pages("/customers", {"search": term}):
 				if term == row.get("trn"):
 					return row["id"]
