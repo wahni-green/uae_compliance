@@ -90,11 +90,17 @@ def credit_note_payload(model: dict, lines: list[dict] | None) -> dict:
 
 
 def credit_lines(model: dict, original: dict) -> list[dict] | None:
-	"""The invoice lines a credit note credits, found by item name. None when it credits them all."""
+	"""The invoice lines a credit note credits, found by item name; when an item is on several lines,
+	by the net price as well, as the return row carries no link to the line it credits. None when it
+	credits them all."""
 	unused = list(original["lines"])
 	lines = []
 	for line in model["lines"]:
-		match = next((row for row in unused if row["item"] == line["name"]), None)
+		named = [row for row in unused if row["item"] == line["name"]]
+		priced = [
+			row for row in named if abs(flt(row.get("netUnitPrice")) - flt(line["net_price"])) < TOLERANCE
+		]
+		match = (priced or named or [None])[0]
 		if not match:
 			raise ValueError(_("Omega One's invoice has no line for {0}.").format(line["name"]))
 

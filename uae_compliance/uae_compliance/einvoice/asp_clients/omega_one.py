@@ -28,7 +28,11 @@ from uae_compliance.exceptions import (
 	ServiceProviderError,
 	ServiceProviderLimitExceededError,
 )
-from uae_compliance.uae_compliance.constants.einvoice import STATUS_SUBMITTED
+from uae_compliance.uae_compliance.constants.einvoice import (
+	DIRECTION_OUTBOUND,
+	STATUS_SUBMITTED,
+	SUBMIT_PENDING_STATUSES,
+)
 from uae_compliance.uae_compliance.einvoice.asp_client import (
 	ASPClient,
 	InboundDocument,
@@ -151,6 +155,14 @@ class OmegaOneASP(ASPClient):
 		number = model["credit_note"]["preceding_number"]
 		original = self._find_by_reference(INVOICES, number)
 		if not original:
+			if self._awaits_sending(number):
+				# Its own send is only waiting for its turn: this one follows, so it is not refused.
+				raise ServiceProviderError(
+					_("Invoice {0} has not reached Omega One yet, so this credit note waits for it.").format(
+						number
+					)
+				)
+
 			raise ProviderRejectedError(_("Omega One has no invoice {0} to credit.").format(number))
 
 		original = self._request("GET", f"/{INVOICES}/{original['id']}")["data"]
@@ -163,6 +175,20 @@ class OmegaOneASP(ASPClient):
 		return self._request(
 			"POST", f"/{INVOICES}/{original['id']}/credit-note", json=payload, key=idempotency_key
 		)["data"]
+
+	def _awaits_sending(self, number: str) -> bool:
+		"""Whether the invoice we are to credit is logged and not sent yet."""
+		return bool(
+			frappe.db.exists(
+				"UAE E-Invoice Log",
+				{
+					"direction": DIRECTION_OUTBOUND,
+					"reference_doctype": "Sales Invoice",
+					"reference_name": number,
+					"status": ["in", SUBMIT_PENDING_STATUSES],
+				},
+			)
+		)
 
 	def _find_held(self, model: dict, collection: str) -> dict | None:
 		"""The document Omega One already holds for our number: what a retry after a lost answer, or

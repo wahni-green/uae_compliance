@@ -307,6 +307,30 @@ class TestOmegaOne(EInvoiceTestCase):
 		with patch(REQUEST, FakeOmega(answers)):
 			self.assertRaises(ProviderRejectedError, self.provider.submit, credit, "LOG-3")
 
+	def test_a_credit_note_waits_for_an_invoice_that_is_not_sent_yet(self):
+		document = self.document()
+		model = {**document.model, "credit_note": {"preceding_number": "SINV-9"}}
+		credit = OutgoingDocument(number="SINV-2", uuid="u", xml=b"", model=model)
+		answers = {("GET", "/sales-invoices"): page([]), ("GET", "/credit-notes"): page([])}
+		with (
+			patch(REQUEST, FakeOmega(answers)),
+			patch.object(OmegaOneASP, "_awaits_sending", return_value=True),
+		):
+			self.assertRaises(ServiceProviderError, self.provider.submit, credit, "LOG-3")
+
+	def test_a_return_of_the_later_line_of_a_repeated_item_credits_that_line(self):
+		from uae_compliance.uae_compliance.einvoice.asp_clients import omega_one_mapping as mapping
+
+		original = {
+			"lines": [
+				{"lineNo": 10, "item": "Chair", "quantity": 2, "netUnitPrice": 100},
+				{"lineNo": 20, "item": "Chair", "quantity": 2, "netUnitPrice": 150},
+			]
+		}
+		model = {"lines": [{"name": "Chair", "quantity": 1, "net_price": 150}]}
+
+		self.assertEqual(mapping.credit_lines(model, original), [{"lineNo": 20, "quantity": 1}])
+
 	# ---------------------------------------------------------------- status
 
 	def test_status_mapping(self):
