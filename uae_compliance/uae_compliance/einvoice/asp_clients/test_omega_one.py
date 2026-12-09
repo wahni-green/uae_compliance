@@ -60,7 +60,7 @@ class TestOmegaOne(EInvoiceTestCase):
 			ProviderConfig(
 				company=self.company,
 				environment="Sandbox",
-				endpoint_url="https://omega.example/",
+				endpoint_url="https://omega.example/api/v1",
 				client_secret="mzk_key",
 			)
 		)

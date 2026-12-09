@@ -1,13 +1,18 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from uae_compliance.tests import get_uae_test_company
+from uae_compliance.tests import get_leaf_customer_group, get_uae_test_company
 
 
 class TestTRNOnMasters(FrappeTestCase):
 	def test_customer_trn_is_validated_and_normalized(self):
 		customer = frappe.get_doc(
-			{"doctype": "Customer", "customer_name": "_Test UAE Customer", "uae_trn": "100-1234-5678-9003"}
+			{
+				"doctype": "Customer",
+				"customer_group": get_leaf_customer_group(),
+				"customer_name": "_Test UAE Customer",
+				"uae_trn": "100-1234-5678-9003",
+			}
 		).insert()
 		self.assertEqual(customer.uae_trn, "100123456789003")
 
@@ -27,7 +32,14 @@ class TestTRNOnMasters(FrappeTestCase):
 
 class TestLegalRegistrationOnParties(FrappeTestCase):
 	def customer(self, **kwargs):
-		return frappe.get_doc({"doctype": "Customer", "customer_name": "_Test UAE Registration", **kwargs})
+		return frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_group": get_leaf_customer_group(),
+				"customer_name": "_Test UAE Registration",
+				**kwargs,
+			}
+		)
 
 	def test_an_id_without_a_type_is_refused(self):
 		customer = self.customer(uae_legal_registration_id="112345679000001")
