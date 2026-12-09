@@ -21,16 +21,17 @@ Omega One tells us when a document changes, so a status or a received purchase i
 - [x] **Docs:** the configuration doc (the scope, public HTTPS, the host Omega opens, the URL), the architecture doc (it says "webhooks are not used") and the user guide
 
 ## Tests
-- [x] Signature (written, not run): valid, wrong secret, stale timestamp, tampered body
-- [ ] Each event queues the right job; an unknown document, a repeated delivery and a disabled row (410)
-- [x] Registration: new, reused by rotating the secret, `HOST_NOT_OPEN` (written, not run); a lost secret is not tested
-- [ ] The existing Omega One tests error in setUp on `uae-test.localhost` (a Customer Group fixture, also without these changes): fix that first so the new tests can run
+- [x] Signature: valid, wrong secret, stale timestamp, tampered body
+- [x] Each event queues the right job; an unknown document, a repeated delivery, a bad signature (401) and a disabled row (410)
+- [x] Registration: new, reused by rotating the secret, `HOST_NOT_OPEN`. A lost secret (a timeout, then rotating) is not tested
+- [x] The existing Omega One tests errored in setUp on `uae-test.localhost` (a Customer Group fixture): fixed
 
 ## Risks and open points
 - The site must be reachable over public HTTPS; a development or sandbox site stays on polling.
 - Omega must open our host, and existing keys need `webhooks:manage` added.
 - Omega's `documents` setting defaults to the documents our own key made, which is what we want.
 - A webhook that cannot reach us for more than 24 hours loses its notices; the scheduler's poll covers it.
-- Decide: register on a button (preferred) or on save; and whether to build this on its own branch (preferred, as it adds a public endpoint).
+- Decided: registration is on a button, and the work was built on its own branch.
+- Not built: Omega's optional `partnerHeader` (an extra gate besides the signature).
 
-Tests run on 9 December 2026 under Python 3.12: all 648 pass (35 skipped). Still to do: press Register Webhook against Omega One's sandbox.
+Tests run under Python 3.12: all pass. Still to do: press Register Webhook against Omega One's sandbox, which also checks the receiver with a real call.

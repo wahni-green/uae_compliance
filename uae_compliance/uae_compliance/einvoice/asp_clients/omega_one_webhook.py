@@ -6,6 +6,7 @@ The calls are idempotent, which is why a repeated notice does no harm."""
 
 import hashlib
 import hmac
+import json
 import time
 
 import frappe
@@ -65,7 +66,7 @@ def receive(setting: str | None = None):
 	if delivery and frappe.cache().get_value(key):
 		return {"status": "already handled"}
 
-	data = (frappe.parse_json(body) or {}).get("data") or {}
+	data = _data(body)
 	if event.startswith("document."):
 		frappe.enqueue(handle_document, queue="short", company=row.company, data=data)
 	elif event == "purchase_invoice.received":
@@ -76,6 +77,17 @@ def receive(setting: str | None = None):
 		frappe.cache().set_value(key, 1, expires_in_sec=86400)
 
 	return {"status": "ok"}
+
+
+def _data(body: bytes) -> dict:
+	"""The `data` of a notice. The body is bytes, which `frappe.parse_json` would hand back unparsed."""
+	try:
+		parsed = json.loads(body)
+	except ValueError:
+		return {}
+
+	data = parsed.get("data") if isinstance(parsed, dict) else None
+	return data if isinstance(data, dict) else {}
 
 
 def handle_document(company: str, data: dict) -> None:
@@ -119,8 +131,6 @@ def webhook_url(setting: str, extra: dict) -> str:
 @frappe.whitelist()
 def register_webhook(setting: str) -> str:
 	"""Make the webhook for a company row at the provider and keep its secret."""
-	import json
-
 	frappe.only_for("System Manager")
 	row = frappe.get_doc(SETTING, setting)
 	secret, tested = get_client(row.company).register_webhook(
