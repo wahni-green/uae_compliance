@@ -26,7 +26,10 @@
   "endpoint_url",
   "client_id",
   "client_secret",
-  "extra_config"
+  "extra_config",
+  "webhook_url",
+  "webhook_secret",
+  "register_webhook"
  ],
  "fields": [
   {
@@ -49,7 +52,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Provider",
-   "options": "ClearTax\nMicrovista\nMock",
+   "options": "ClearTax\nMicrovista\nMock\nOmega One",
    "reqd": 1
   },
   {
@@ -89,6 +92,25 @@
    "fieldtype": "Code",
    "label": "Extra Configuration",
    "options": "JSON"
+  },
+  {
+   "fieldname": "webhook_url",
+   "fieldtype": "Data",
+   "label": "Webhook URL",
+   "read_only": 1,
+   "depends_on": "eval:doc.provider=='Omega One'"
+  },
+  {
+   "fieldname": "webhook_secret",
+   "fieldtype": "Password",
+   "label": "Webhook Secret",
+   "depends_on": "eval:doc.provider=='Omega One'"
+  },
+  {
+   "fieldname": "register_webhook",
+   "fieldtype": "Button",
+   "label": "Register Webhook",
+   "depends_on": "eval:doc.provider=='Omega One' && !doc.__islocal"
   }
  ]
 }

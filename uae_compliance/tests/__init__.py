@@ -50,7 +50,23 @@ def before_tests() -> None:
 
 def get_uae_test_company() -> str:
 	"""A Company registered in the UAE, creating a minimal one if none exists on this site. Created
-	uncommitted inside the calling test's own transaction, so it is rolled back automatically."""
+	uncommitted inside the calling test's own transaction, so it is rolled back automatically.
+	A real provider the site has set up for the company is switched off (also rolled back): its
+	invoices would otherwise have to pass e-invoice validation. A test that needs e-invoicing turns it
+	on with `enable_einvoicing`, which uses the Mock provider and is left alone."""
+	company = _find_uae_test_company()
+	frappe.db.set_value(
+		"UAE E-Invoice Company Setting", {"company": company, "provider": ("!=", "Mock")}, "enabled", 0
+	)
+	frappe.clear_document_cache("UAE Compliance Settings", "UAE Compliance Settings")
+	# The cached settings must not stay switched off for the site once the test is rolled back.
+	frappe.db.after_rollback.add(
+		lambda: frappe.clear_document_cache("UAE Compliance Settings", "UAE Compliance Settings")
+	)
+	return company
+
+
+def _find_uae_test_company() -> str:
 	# Prefer the company the test bootstrap creates; other tests add UAE companies of their own.
 	if frappe.db.exists("Company", TEST_COMPANY):
 		return TEST_COMPANY

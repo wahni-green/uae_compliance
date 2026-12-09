@@ -456,11 +456,11 @@ def process_pending() -> None:
 	):
 		_run(poll_log, name)
 
-	from uae_compliance.uae_compliance.einvoice.inbound import receive
+	from uae_compliance.uae_compliance.einvoice.inbound import receive_one_at_a_time
 
 	settings = frappe.get_cached_doc("UAE Compliance Settings")
 	for company in [row.company for row in settings.companies if row.enabled]:
-		_run(receive, company)
+		_run(receive_one_at_a_time, company)
 
 
 def _run(function, name: str) -> None:

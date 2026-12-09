@@ -11,14 +11,14 @@ same site are not affected.
 - **VAT 201 return:** boxes 1a-1g (by emirate) to 15, generated from the invoices. Includes the FTA Audit File (FAF), a sales register and a purchase register.
 - **Tax invoices, simplified tax invoices and tax credit notes**, in English and Arabic, with the VAT in AED for foreign currency invoices.
 - **Reverse charge, designated zones, tax groups,** and the **schemes**: profit margin, partial exemption, capital assets, bad debt relief, tourist refund and excise tax.
-- **E-invoicing (PINT AE):** builds the invoice as UBL 2.1 XML, checks it, and sends it through an Accredited Service Provider. Supported providers are Microvista and ClearTax, and there is a Mock provider for tests. Includes the status and retry log, and the reconciliation of purchases with received e-invoices.
+- **E-invoicing (PINT AE):** builds the invoice as UBL 2.1 XML, checks it, and sends it through an Accredited Service Provider. Supported providers are Microvista, ClearTax and Omega One, and there is a Mock provider for tests. Includes the status and retry log, and the reconciliation of purchases with received e-invoices.
 - **Master data checks** that stop an invoice the network would reject: company, customer and address details, exemption reasons, UN/ECE unit codes. A report lists existing records that break the rules.
 
 ## Requirements
 
 - Frappe and ERPNext, version 15 or later.
 - Python 3.10 or later.
-- For e-invoicing: an account with Microvista or ClearTax, and the company's TIN, TRN and legal registration.
+- For e-invoicing: an account with Microvista, ClearTax or Omega One, and the company's TIN, TRN and legal registration.
 
 ## Install
 

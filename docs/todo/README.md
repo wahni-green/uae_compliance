@@ -12,10 +12,12 @@ Phase checklists for [UAE_COMPLIANCE_PLAN.md](../UAE_COMPLIANCE_PLAN.md). Tick i
 - [Phase 7 – Hardening](phase-7-hardening.md)
 - [Phase 8 – Purchase reconciliation](phase-8-purchase-reconciliation.md)
 - [Phase 9 – ClearTax ASP adapter](phase-9-cleartax-adapter.md)
+- [Phase 10 – Omega One webhooks](phase-10-omega-one-webhooks.md)
 
 ## Remaining work (kept in step with the phase checklists)
 
 **To build**
+- Omega One webhooks: receiver, registration and docs are written; the tests still have to be run ([Phase 10](phase-10-omega-one-webhooks.md)).
 - ClearTax follow-up: inbound documents have not been run against a real received document ([Phase 9](phase-9-cleartax-adapter.md)).
 - Self-billing documents (on hold: Microvista issues a type 389 as a standard invoice; [Phase 6](phase-6-einvoicing-pint-ae.md)).
 - Inbound e-invoices: create Purchase Invoices from received documents; acknowledge or dispute them (Microvista has no endpoint for it); full Schematron validation ([Phase 6](phase-6-einvoicing-pint-ae.md)).

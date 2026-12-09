@@ -1,8 +1,9 @@
 """Receiving e-invoices: reading a PINT AE document sent to a company into its UAE E-Invoice Log."""
 
 import frappe
-from frappe import _
+from frappe import _, scrub
 from frappe.utils import add_years, flt, getdate
+from frappe.utils.synchronization import filelock
 from lxml import etree
 
 from uae_compliance.uae_compliance.constants.einvoice import (
@@ -107,6 +108,16 @@ def receive(company: str) -> int:
 		received += 1
 
 	return received
+
+
+def receive_one_at_a_time(company: str) -> int:
+	"""`receive`, with no other run for the company at the same time. A webhook's job and the scheduler
+	can both fetch, and neither sees what the other has not committed, so one run commits before the
+	next may start; otherwise both log the same document."""
+	with filelock(f"uae_inbound_{scrub(company)}", timeout=300):
+		received = receive(company)
+		frappe.db.commit()  # nosemgrep
+		return received
 
 
 def _read_details(document) -> dict:
