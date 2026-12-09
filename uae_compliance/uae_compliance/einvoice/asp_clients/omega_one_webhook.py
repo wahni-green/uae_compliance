@@ -39,7 +39,9 @@ def valid_signature(
 	return hmac.compare_digest(wanted, (signature or "").removeprefix("sha256="))
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+# Guest on purpose: Omega One has no session. Nothing is queued before the signature has been checked
+# against the secret of the row the address names.
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 def receive(setting: str | None = None):
 	"""The address Omega One calls. `setting` is the company row the webhook was made for, which has the
 	secret to check the signature with."""
@@ -95,7 +97,8 @@ def handle_document(company: str, data: dict) -> None:
 	(the posting was refused, or the answer was lost) is submitted again, which finds the document."""
 	from uae_compliance.uae_compliance.einvoice.pipeline import poll_log, retry_log
 
-	frappe.set_user("Administrator")
+	# The job runs as the Guest that queued it; the scheduler's own checks run as Administrator too.
+	frappe.set_user("Administrator")  # nosemgrep
 	reference = f"{COLLECTIONS.get(data.get('type'), '')}/{data.get('id')}"
 	filters = {"company": company, "provider": PROVIDER}
 	log = frappe.db.get_value(LOG, {**filters, "provider_reference": reference}) or frappe.db.get_value(
@@ -116,7 +119,8 @@ def handle_document(company: str, data: dict) -> None:
 def handle_purchase_invoices(company: str) -> None:
 	from uae_compliance.uae_compliance.einvoice.inbound import receive_one_at_a_time
 
-	frappe.set_user("Administrator")
+	# The job runs as the Guest that queued it; the scheduler's own checks run as Administrator too.
+	frappe.set_user("Administrator")  # nosemgrep
 	receive_one_at_a_time(company)
 
 
