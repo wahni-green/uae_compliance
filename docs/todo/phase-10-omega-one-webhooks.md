@@ -15,15 +15,15 @@ Omega One tells us when a document changes, so a status or a received purchase i
 - Each company row has its own key and so its own webhook and secret. The URL carries the row name, so the receiver finds the secret before it checks the signature.
 
 ## To build
-- [ ] **Settings:** `webhook_secret` (Password) and a read-only webhook URL on UAE E-Invoice Company Setting, shown for Omega One only; a "Register Webhook" button. A secret pasted in by hand must work too, for a key without `webhooks:manage` whose webhook Omega staff made
-- [ ] **Receiver** (`asp_clients/omega_one_webhook.py`): a guest-allowed method that reads the raw body, checks the signature in constant time and a timestamp within 5 minutes, answers 2xx at once and queues the work. 410 when the row is disabled or no longer Omega One. Never logs the secret
-- [ ] **Registration:** `GET /webhooks` first; reuse a webhook with our URL by `rotate-secret` instead of adding another (the secret is shown once); otherwise `POST /webhooks` with `document.sent`, `document.failed` and `purchase_invoice.received`. Store `signingSecret` encrypted, then `POST /webhooks/{id}/test` and show the result. `HOST_NOT_OPEN` reads "ask Omega to open <host>"; a 403 reads "the key needs the `webhooks:manage` scope". An optional hook on `ASPClient` (`register_webhook(url)`) keeps the settings code free of Omega One
-- [ ] **Docs:** the configuration doc (the scope, public HTTPS, the host Omega opens, the URL), the architecture doc (it says "webhooks are not used") and the user guide
+- [x] **Settings:** `webhook_secret` (Password) and a read-only webhook URL (filled by the form script) on UAE E-Invoice Company Setting, shown for Omega One only; a "Register Webhook" button. A secret pasted in by hand must work too, for a key without `webhooks:manage` whose webhook Omega staff made
+- [x] **Receiver** (`asp_clients/omega_one_webhook.py`): a guest-allowed method that reads the raw body, checks the signature in constant time and a timestamp within 5 minutes, answers 2xx at once and queues the work. 410 when the row is disabled or no longer Omega One. Never logs the secret
+- [x] **Registration:** `GET /webhooks` first; reuse a webhook with our URL by `rotate-secret` instead of adding another (the secret is shown once); otherwise `POST /webhooks` with `document.sent`, `document.failed` and `purchase_invoice.received`. Store `signingSecret` encrypted, then `POST /webhooks/{id}/test` and show the result. `HOST_NOT_OPEN` reads "ask Omega to open <host>"; a 403 reads "the key needs the `webhooks:manage` scope". An optional hook on `ASPClient` (`register_webhook(url)`) keeps the settings code free of Omega One
+- [x] **Docs:** the configuration doc (the scope, public HTTPS, the host Omega opens, the URL), the architecture doc (it says "webhooks are not used") and the user guide
 
 ## Tests
-- [ ] Signature: valid, wrong secret, stale timestamp, tampered body
+- [x] Signature (written, not run): valid, wrong secret, stale timestamp, tampered body
 - [ ] Each event queues the right job; an unknown document, a repeated delivery and a disabled row (410)
-- [ ] Registration: new, reused by rotating the secret, `HOST_NOT_OPEN`, a lost secret
+- [x] Registration: new, reused by rotating the secret, `HOST_NOT_OPEN` (written, not run); a lost secret is not tested
 - [ ] The existing Omega One tests error in setUp on `uae-test.localhost` (a Customer Group fixture, also without these changes): fix that first so the new tests can run
 
 ## Risks and open points
@@ -32,3 +32,5 @@ Omega One tells us when a document changes, so a status or a received purchase i
 - Omega's `documents` setting defaults to the documents our own key made, which is what we want.
 - A webhook that cannot reach us for more than 24 hours loses its notices; the scheduler's poll covers it.
 - Decide: register on a button (preferred) or on save; and whether to build this on its own branch (preferred, as it adds a public endpoint).
+
+**Not yet run:** the tests were written but not run, because the bench environment uses Python 3.10 and this Frappe needs 3.11+. Run them, and press Register Webhook against Omega One's sandbox, before relying on this.

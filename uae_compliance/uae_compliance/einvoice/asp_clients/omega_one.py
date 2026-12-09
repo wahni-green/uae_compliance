@@ -43,6 +43,7 @@ from uae_compliance.uae_compliance.einvoice.registry import register_provider
 PAGE_SIZE = 50  # the most Omega One allows: a larger limit is refused with 400
 INVOICES = "sales-invoices"
 CREDIT_NOTES = "credit-notes"
+WEBHOOK_EVENTS = ["document.sent", "document.failed", "purchase_invoice.received"]
 
 
 @register_provider
@@ -109,6 +110,20 @@ class OmegaOneASP(ASPClient):
 			)
 
 		return documents
+
+	def register_webhook(self, url: str) -> tuple[str, str]:
+		"""Make Omega One call `url`. The signing secret is only shown when it is made, so a webhook we
+		already have for the address gets a new one instead of a second webhook being added."""
+		webhook = {"url": url, "events": WEBHOOK_EVENTS, "isActive": True}
+		held = next((hook for hook in self._pages("/webhooks", {}) if hook["url"] == url), None)
+		if held:
+			self._request("PUT", f"/webhooks/{held['id']}", json=webhook)
+			saved = self._request("POST", f"/webhooks/{held['id']}/rotate-secret")["data"]
+		else:
+			saved = self._request("POST", "/webhooks", json={"name": "UAE Compliance", **webhook})["data"]
+
+		tested = self._request("POST", f"/webhooks/{saved['id']}/test")["data"]
+		return saved["signingSecret"], f"{tested.get('result')}: {tested.get('message') or ''}".strip()
 
 	# ------------------------------------------------------------------ making documents
 
@@ -221,7 +236,19 @@ class OmegaOneASP(ASPClient):
 			) from e
 
 		if status in (401, 403):
-			raise ServiceProviderError(_("Omega One refused the key (HTTP {0})").format(status))
+			raise ServiceProviderError(
+				_(
+					"Omega One refused the key (HTTP {0}). A key needs the scope of the call it makes, "
+					"such as `webhooks:manage` for webhooks."
+				).format(status)
+			)
+		error = body.get("error") or {}
+		if status == 422 and error.get("code") == "HOST_NOT_OPEN":
+			raise ProviderRejectedError(
+				_("Omega One may not call this site yet: ask Omega to open its host. ({0})").format(
+					mapping.problems(error)
+				)
+			)
 		if status >= 400:
 			raise ProviderRejectedError(mapping.problems(body.get("error") or {}) or f"HTTP {status}")
 

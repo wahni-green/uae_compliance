@@ -53,9 +53,13 @@ The company's UAE TIN is the taxpayer. `client_code` is required; a missing one 
 | Endpoint URL | the full API base: `https://one.omegainfosystems.net/ords/omega/api/v1` (the host alone returns 404) |
 | Client ID | not used |
 | Client Secret | the company's API key (`mzk_...`), from *Setup > API Keys* in Omega One |
-| Extra Configuration | optional JSON: `inbound_days` (how far back received invoices are listed, default 30) and `timeout` in seconds (default 60) |
+| Extra Configuration | optional JSON: `inbound_days` (how far back received invoices are listed, default 30) and `timeout` in seconds (default 60), and `webhook_base_url` (the public address of this site, for a site behind a tunnel) |
+| Webhook URL | read-only: the address Omega One calls |
+| Webhook Secret | filled by *Register Webhook*; paste it by hand if Omega staff made the webhook |
 
 The key belongs to one company in Omega One, so give each company its own row. It needs the scopes `customers:read`, `customers:write`, `items:read`, `items:write`, `invoices:read`, `invoices:write`, `invoices:post` and `purchases:read`. The customer's legal name must be unique among Omega One's customers and suppliers. A posted document in Omega One is final, so use its test company until a document has been sent and shown as sent in Omega One.
+
+**Webhooks (optional).** Omega One can tell us when a document changes or a purchase invoice arrives, so the status shows within a minute instead of at the next poll. The site must be reachable over public HTTPS, and Omega must open its host first (otherwise registration says to ask Omega to open it). The key also needs the scope `webhooks:manage`. Save the row, then press **Register Webhook**: the secret is stored and Omega One's test call is shown. Pressing it again for the same address gives the webhook a new secret. Omega One allows 3 active webhooks per client. Polling stays on as the backstop; a development site without public HTTPS stays on polling alone.
 
 ### ClearTax
 | Field | Value |

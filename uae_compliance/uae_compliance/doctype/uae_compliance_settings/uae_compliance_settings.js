@@ -19,6 +19,26 @@ frappe.ui.form.on("UAE Compliance Settings", {
 });
 
 frappe.ui.form.on("UAE E-Invoice Company Setting", {
+	form_render(frm, cdt, cdn) {
+		// Where Omega One is to call, as the server builds it in webhook_url().
+		const row = locals[cdt][cdn];
+		let extra = {};
+		try {
+			extra = JSON.parse(row.extra_config || "{}");
+		} catch (e) {}
+		const base = (extra.webhook_base_url || frappe.urllib.get_base_url()).replace(/\/+$/, "");
+		row.webhook_url = `${base}/api/method/uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook.receive?setting=${cdn}`;
+		frm.fields_dict.companies.grid.refresh();
+	},
+
+	register_webhook(frm, cdt, cdn) {
+		frappe.call({
+			method: "uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook.register_webhook",
+			args: { setting: cdn },
+			freeze: true,
+		}).then((r) => frappe.msgprint(r.message));
+	},
+
 	provider(frm, cdt, cdn) {
 		const row = locals[cdt][cdn];
 		const template = EXTRA_CONFIG_TEMPLATES[row.provider];
