@@ -230,6 +230,33 @@ class TestOmegaOne(EInvoiceTestCase):
 		self.assertEqual(result.status, STATUS_CLEARED)
 		self.assertEqual(fake.paths(), ["GET /sales-invoices"])
 
+	def test_another_systems_document_with_our_number_is_not_ours(self):
+		document = self.document()
+		other = self.draft(document, id=9, status="posted", number=document.number, reference="OTHER-1")
+		fake = FakeOmega(
+			{
+				**self.known_masters(document),
+				("GET", "/sales-invoices"): page([other]),
+				("POST", "/sales-invoices"): reply(self.draft(document), status=201),
+				("POST", "/sales-invoices/7/post"): reply({"id": 7}),
+			}
+		)
+		with patch(REQUEST, fake):
+			result = self.provider.submit(document, "LOG-1")
+
+		self.assertEqual(result.provider_reference, "sales-invoices/7")
+		self.assertIn("POST /sales-invoices", fake.paths())
+
+	def test_a_customer_of_the_same_name_with_another_trn_is_refused(self):
+		document = self.document()
+		buyer = document.model["buyer"]
+		namesake = {"id": 3, "name": buyer["legal_name"], "trn": "999999999999999"}
+		fake = FakeOmega({("GET", "/sales-invoices"): page([]), ("GET", "/customers"): page([namesake])})
+		with patch(REQUEST, fake), self.assertRaisesRegex(ProviderRejectedError, "another TRN"):
+			self.provider.submit(document, "LOG-1")
+
+		self.assertNotIn("POST /sales-invoices", fake.paths())
+
 	def test_a_retry_posts_a_draft_that_was_left_unposted(self):
 		document = self.document()
 		held = self.draft(document, reference=document.number)

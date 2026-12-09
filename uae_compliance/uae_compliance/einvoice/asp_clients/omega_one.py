@@ -171,7 +171,9 @@ class OmegaOneASP(ASPClient):
 
 	def _find_by_reference(self, collection: str, number: str) -> dict | None:
 		for row in self._pages(f"/{collection}", {"search": number}):
-			if number in (row.get("reference"), row.get("number")):
+			# Our number is the `reference` of what we made. Omega One's own `number` only stands for a
+			# document made without one, never for another system's document that happens to share it.
+			if row.get("reference") == number or (not row.get("reference") and row.get("number") == number):
 				return row
 
 		return None
@@ -182,7 +184,17 @@ class OmegaOneASP(ASPClient):
 		"""The customer in Omega One: found by TRN, else by name, else made."""
 		for term in filter(None, (buyer.get("trn"), buyer["legal_name"])):
 			for row in self._pages("/customers", {"search": term}):
-				if term in (row.get("trn"), row["name"]):
+				if term == row.get("trn"):
+					return row["id"]
+
+				if term == row["name"]:
+					if buyer.get("trn") and row.get("trn") and row["trn"] != buyer["trn"]:
+						raise ProviderRejectedError(
+							_("Omega One has a customer named {0} with another TRN ({1}), not {2}.").format(
+								row["name"], row["trn"], buyer["trn"]
+							)
+						)
+
 					return row["id"]
 
 		made = self._request("POST", "/customers", json=mapping.party_payload(buyer))
