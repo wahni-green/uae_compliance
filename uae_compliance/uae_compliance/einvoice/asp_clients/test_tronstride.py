@@ -15,7 +15,7 @@ from uae_compliance.uae_compliance.constants.einvoice import (
 )
 from uae_compliance.uae_compliance.einvoice.asp_client import OutgoingDocument, ProviderConfig
 from uae_compliance.uae_compliance.einvoice.asp_clients import tronstride_mapping as mapping
-from uae_compliance.uae_compliance.einvoice.asp_clients.tronstride import TronstrideASP
+from uae_compliance.uae_compliance.einvoice.asp_clients.tronstride import PAGE_SIZE, TronstrideASP
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
 from uae_compliance.uae_compliance.einvoice.pint_ae_builder import build_document
 from uae_compliance.uae_compliance.einvoice.registry import get_provider_class
@@ -33,7 +33,7 @@ def reply(body=None, status=200, content=b""):
 
 
 def listing(rows):
-	return reply({"content": rows, "totalPages": 1 if rows else 0})
+	return reply({"einvoiceEntryResponseDTOS": rows, "meta": {"totalCount": len(rows)}})
 
 
 class FakeTronstride:
@@ -81,9 +81,9 @@ class TestTronstride(EInvoiceTestCase):
 			"status": "DRAFT",
 			"taxStatus": "NOT_INITIATED",
 			"environment": "SANDBOX",
-			"taxTotalTaxAmount": totals["tax_total"],
-			"legalTaxInclusiveAmountEN": totals["tax_inclusive"],
-			"legalFinalPayableEN": totals["payable"],
+			"taxAmount": totals["tax_total"],
+			"totalIncludingTax": totals["tax_inclusive"],
+			"payableAmount": totals["payable"],
 			**changes,
 		}
 
@@ -161,22 +161,22 @@ class TestTronstride(EInvoiceTestCase):
 		self.assertEqual(sent["payableAmount"], document.model["totals"]["payable"])
 		self.assertEqual(fake.sent("PUT", "/eInvoiceEntry/7")["json"], {"id": 7, "status": "SUBMITTED"})
 
-	def test_the_listing_is_searched_by_our_number_within_dates(self):
+	def test_the_entries_of_the_invoice_date_are_listed(self):
 		document = self.document()
 		fake = self.submission(document)
 		with patch(REQUEST, fake):
 			self.provider.submit(document, "LOG-1")
 
 		params = fake.sent("GET", "/eInvoiceEntry")["params"]
-		self.assertEqual(params["searchString"], document.number)
 		self.assertEqual(params["type"], "OUTBOUND")
 		self.assertEqual(params["companyId"], 20)
 		self.assertLessEqual(params["startDate"], document.model["issue_date"])
+		self.assertGreaterEqual(params["endDate"], document.model["issue_date"])
 
 	def test_differing_totals_stop_before_submitting(self):
 		document = self.document()
 		fake = self.submission(
-			document, {("GET", "/eInvoiceEntry/7"): reply(self.entry(document, taxTotalTaxAmount=1))}
+			document, {("GET", "/eInvoiceEntry/7"): reply(self.entry(document, taxAmount=1))}
 		)
 		with patch(REQUEST, fake):
 			with self.assertRaisesRegex(ProviderRejectedError, "VAT"):
@@ -199,7 +199,7 @@ class TestTronstride(EInvoiceTestCase):
 		document = self.document()
 		held = {
 			"id": 7,
-			"documentIdEN": document.number,
+			"documentId": document.number,
 			"status": "DELIVERED",
 			"taxStatus": "REPORTING_INITIATED",
 		}
@@ -213,7 +213,7 @@ class TestTronstride(EInvoiceTestCase):
 
 	def test_a_failed_entry_is_overwritten(self):
 		document = self.document()
-		held = {"id": 7, "documentIdEN": document.number, "status": "VALIDATION_FAILED"}
+		held = {"id": 7, "documentId": document.number, "status": "VALIDATION_FAILED"}
 		fake = self.submission(document, {("GET", "/eInvoiceEntry"): listing([held])})
 		with patch(REQUEST, fake):
 			result = self.provider.submit(document, "LOG-1")
@@ -223,7 +223,7 @@ class TestTronstride(EInvoiceTestCase):
 
 	def test_another_document_that_matches_the_search_is_not_ours(self):
 		document = self.document()
-		other = {"id": 9, "documentIdEN": document.number + "-2", "status": "DELIVERED"}
+		other = {"id": 9, "documentId": document.number + "-2", "status": "DELIVERED"}
 		fake = self.submission(document, {("GET", "/eInvoiceEntry"): listing([other])})
 		with patch(REQUEST, fake):
 			result = self.provider.submit(document, "LOG-1")
@@ -352,8 +352,8 @@ class TestTronstride(EInvoiceTestCase):
 
 	def test_listings_are_read_page_by_page(self):
 		pages = [
-			reply({"content": [{"id": 1}], "totalPages": 2}),
-			reply({"content": [{"id": 2}], "totalPages": 2}),
+			reply({"einvoiceEntryResponseDTOS": [{"id": 1}], "meta": {"totalCount": PAGE_SIZE + 1}}),
+			reply({"einvoiceEntryResponseDTOS": [{"id": 2}], "meta": {"totalCount": PAGE_SIZE + 1}}),
 		]
 		with patch(REQUEST, side_effect=pages) as request:
 			rows = list(self.provider._entries({}, ("2026-01-01", "2026-01-02")))

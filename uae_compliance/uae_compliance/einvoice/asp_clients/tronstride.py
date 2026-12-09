@@ -1,8 +1,10 @@
 """Adapter for Tronstride's E-Invoice External API (the Aigentrix platform).
 
 Tronstride takes the invoice's fields as JSON, builds and validates the PINT AE document itself, and
-sends it over Peppol and to the FTA. Behaviour follows the API reference v4.1; check it against the
-sandbox, which this adapter has not been run against yet.
+sends it over Peppol and to the FTA. Behaviour follows the API reference v4.1, except where the
+sandbox differs (checked on 2026-12-09): the entry listing is `einvoiceEntryResponseDTOS` with a `meta`
+block, filters on the invoice date and ignores `searchString`, and an entry reads back its totals as
+`taxAmount`, `totalIncludingTax` and `payableAmount`.
 
 - One key per organisation, sent as `X-API-KEY`. Settings, in UAE Compliance Settings: Endpoint URL
   (`https://app.aigentrix.ai/external/api/v1`), Client Id (the numeric company id, from `GET /companies`)
@@ -35,7 +37,7 @@ from uae_compliance.uae_compliance.einvoice.asp_clients import tronstride_mappin
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
 
-PAGE_SIZE = 50
+PAGE_SIZE = 200
 ENVIRONMENTS = {"Sandbox": "SANDBOX", "Production": "LIVE"}
 # The file of an inbound entry that holds the document as it was received.
 INBOUND_FILE = "inbound_receive"
@@ -87,6 +89,7 @@ class TronstrideASP(ASPClient):
 		document as received."""
 		known = known_references or set()
 		days = cint(self.config.extra.get("inbound_days")) or 30
+		# The listing filters on the invoice date, which is not later than the day it arrives.
 		window = (add_days(nowdate(), -days), add_days(nowdate(), 1))
 		documents = []
 		for row in self._entries({"type": "INBOUND"}, window):
@@ -105,14 +108,15 @@ class TronstrideASP(ASPClient):
 	def _find_held(self, model: dict) -> dict | None:
 		"""The entry Tronstride already holds for our number: what a retry after a lost answer finds."""
 		window = mapping.listing_window(model["issue_date"])
-		for row in self._entries({"type": "OUTBOUND", "searchString": model["number"]}, window):
+		for row in self._entries({"type": "OUTBOUND"}, window):
 			if mapping.entry_number(row) == model["number"]:
 				return row
 
 		return None
 
 	def _entries(self, params: dict, window: tuple[str, str]):
-		"""Every row of the entry listing for the company, a page at a time."""
+		"""Every row of the entry listing for the company, a page at a time. The rows are the whole
+		entries, under `einvoiceEntryResponseDTOS`, with the count in `meta`."""
 		page = 0
 		while True:
 			body = self._request(
@@ -128,9 +132,10 @@ class TronstrideASP(ASPClient):
 					"perPage": PAGE_SIZE,
 				},
 			)
-			yield from body.get("content") or []
+			yield from body.get("einvoiceEntryResponseDTOS") or []
 			page += 1
-			if page >= cint(body.get("totalPages")):
+			meta = body.get("meta") or {}
+			if page * PAGE_SIZE >= cint(meta.get("totalCount")):
 				return
 
 	def _result(self, entry_id: int, entry: dict) -> SubmitResult:

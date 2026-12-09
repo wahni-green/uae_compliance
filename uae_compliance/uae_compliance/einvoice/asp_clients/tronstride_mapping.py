@@ -85,12 +85,13 @@ def invoice_payload(model: dict, company_id: int, environment: str) -> dict:
 
 def totals_differ(model: dict, entry: dict, environment: str) -> str:
 	"""A message when the stored entry is not what we sent, else an empty string. Tronstride rebuilds
-	the totals from the lines, so this is the last look before the entry is submitted."""
+	the totals from the lines, so this is the last look before the entry is submitted. An entry reads
+	back under the names it was sent with, not the `legal...EN` names the reference gives."""
 	totals = model["totals"]
 	pairs = (
-		(_("VAT"), totals["tax_total"], entry.get("taxTotalTaxAmount")),
-		(_("total"), totals["tax_inclusive"], entry.get("legalTaxInclusiveAmountEN")),
-		(_("payable amount"), totals["payable"], entry.get("legalFinalPayableEN")),
+		(_("VAT"), totals["tax_total"], entry.get("taxAmount")),
+		(_("total"), totals["tax_inclusive"], entry.get("totalIncludingTax")),
+		(_("payable amount"), totals["payable"], entry.get("payableAmount")),
 	)
 	differences = [
 		_("{0} is {1} at Tronstride and {2} here").format(label, flt(theirs), flt(ours))
@@ -131,14 +132,14 @@ def map_status(entry: dict) -> tuple[str, str]:
 
 
 def entry_number(row: dict) -> str:
-	return row.get("documentIdEN") or row.get("documentId") or ""
+	return row.get("documentId") or row.get("documentIdEN") or ""
 
 
 def listing_window(issue_date: str) -> tuple[str, str]:
-	"""The dates a listing must span to find an entry: from just before the invoice date (a back-dated
-	invoice is entered later) to tomorrow."""
-	start = date.fromisoformat(issue_date) - timedelta(days=1)
-	return start.isoformat(), (date.today() + timedelta(days=1)).isoformat()
+	"""The dates to list around an invoice date. The listing filters on the invoice date, and its
+	text search does nothing, so the number is looked for among the entries of those days."""
+	day = date.fromisoformat(issue_date)
+	return (day - timedelta(days=1)).isoformat(), (day + timedelta(days=1)).isoformat()
 
 
 def problems(body: dict) -> str:
