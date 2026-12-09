@@ -183,7 +183,7 @@ def register_webhook(setting: str) -> str:
 		frappe.throw(
 			_(
 				"The webhook was made and its secret is kept, but Tronstride could not verify the address: {0}"
-			).format(e),
+			).format(str(e)),
 			title=_("Webhook Not Verified"),
 		)
 
