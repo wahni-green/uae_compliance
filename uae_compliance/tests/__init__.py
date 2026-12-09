@@ -194,23 +194,6 @@ def make_item(item_code: str, category: str | None = None):
 	return item
 
 
-def get_leaf_customer_group() -> str:
-	"""A Customer Group a Customer may belong to. The site default, "All Customer Groups", is a group
-	and ERPNext refuses it, so a customer made without one fails."""
-	return (
-		frappe.db.get_value("Customer Group", {"is_group": 0})
-		or frappe.get_doc(
-			{
-				"doctype": "Customer Group",
-				"customer_group_name": "_Test UAE Customer Group",
-				"parent_customer_group": "All Customer Groups",
-			}
-		)
-		.insert()
-		.name
-	)
-
-
 def make_customer(name: str, trn: str | None = None):
 	if frappe.db.exists("Customer", name):
 		doc = frappe.get_doc("Customer", name)
@@ -219,13 +202,13 @@ def make_customer(name: str, trn: str | None = None):
 		return doc
 
 	return frappe.get_doc(
-		{
-			"doctype": "Customer",
-			"customer_name": name,
-			"customer_group": get_leaf_customer_group(),
-			"uae_trn": trn,
-		}
+		{"doctype": "Customer", "customer_name": name, "uae_trn": trn, "customer_group": get_customer_group()}
 	).insert()
+
+
+def get_customer_group() -> str:
+	"""The test run resets the default Customer Group to the root group, which ERPNext rejects."""
+	return frappe.db.get_value("Customer Group", {"is_group": 0})
 
 
 def make_address(

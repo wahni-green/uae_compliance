@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from uae_compliance.tests import get_leaf_customer_group, get_uae_test_company
+from uae_compliance.tests import get_customer_group, get_uae_test_company
 from uae_compliance.uae_compliance.utils.migration import (
 	backfill_draft_item_rows,
 	migrate_master_data,
@@ -27,8 +27,8 @@ class TestMasterDataMigration(FrappeTestCase):
 		customer = frappe.get_doc(
 			{
 				"doctype": "Customer",
-				"customer_group": get_leaf_customer_group(),
 				"customer_name": "_Test Mig Cust",
+				"customer_group": get_customer_group(),
 				"tax_id": "100-1234-5678-9003",
 			}
 		).insert()
@@ -41,8 +41,8 @@ class TestMasterDataMigration(FrappeTestCase):
 		customer = frappe.get_doc(
 			{
 				"doctype": "Customer",
-				"customer_group": get_leaf_customer_group(),
 				"customer_name": "_Test Mig Bad",
+				"customer_group": get_customer_group(),
 				"tax_id": "NOT-A-TRN",
 			}
 		).insert()
@@ -61,8 +61,8 @@ class TestDraftRowBackfill(FrappeTestCase):
 		customer = frappe.get_doc(
 			{
 				"doctype": "Customer",
-				"customer_group": get_leaf_customer_group(),
 				"customer_name": "_Test Backfill Cust",
+				"customer_group": get_customer_group(),
 			}
 		).insert()
 		return frappe.get_doc(

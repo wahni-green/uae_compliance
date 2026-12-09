@@ -10,7 +10,7 @@ The app works for companies whose country is United Arab Emirates. Its invoice c
 2. **Company:** enter the **TRN** (15 digits, starting with 1 and ending with 03), the **TIN (Peppol)** (10 digits), the Arabic name if you print Arabic invoices, and the **Legal Registration** type and ID. Add the company address with its **Emirate**.
 3. **Item Tax Templates:** give each template a **VAT Category** (Standard Rated, Zero Rated, Exempt or Out of Scope). Use **Fetch VAT Accounts** on a template to add the company's VAT accounts to it. Zero rated and exempt templates should carry 0% VAT. Exempt items also need a **VAT Exemption Reason**, chosen from the **UAE Exemption Reason** list that finance maintains. A Sales Taxes and Charges Template that charges 0% VAT cannot be combined with an item whose Item Tax Template raises the rate.
 4. **Items:** set a default **VAT Category**. Goods and services need an **HSN/SAC Code** for e-invoices (UAE Compliance section of the Tax tab): the HS code for goods, the service accounting code for services.
-5. **Customers and suppliers:** enter the **TRN** (and **TIN** for businesses you will e-invoice). Mark customers in a **Designated Zone** on their address. Every address in the UAE needs its **Emirate**, and every UAE invoice needs a **Customer Address**. Each unit of measure needs its **UN/ECE Code** (UOM list). Customers saved before these rules can be found in the **UAE Master Data Issues** report, which changes nothing.
+5. **Customers and suppliers:** enter the **TRN** (and **TIN** for businesses you will e-invoice). Mark customers in a **Designated Zone** on their address. Every address in the UAE needs its **Emirate**, and an invoice needs a **Customer Address** when the customer has a TRN or the invoice is sent as an e-invoice. A sale to a customer without a TRN that is not sent as an e-invoice, such as a counter sale, needs none. Each unit of measure needs its **UN/ECE Code** (UOM list). Customers saved before these rules can be found in the **UAE Master Data Issues** report, which changes nothing.
 
 Data from ERPNext's own UAE VAT setup (item flags, VAT accounts, TRNs) is migrated when the app is installed or updated. Check **Error Log** for cases it could not decide.
 
@@ -101,7 +101,7 @@ The **UAE Compliance** workspace (top level) shows number cards and charts for s
 | "Unit Code Missing" | The unit of measure has no **UN/ECE Code**. Enter it on the UOM. |
 | "Charge in the Taxes Table" | The taxes table holds a charge that is not VAT, such as freight. Enter it as an item row. |
 | "VAT Charged Under a Zero Rate Template" | An item's Item Tax Template raised a 0% tax template. Use a tax template that charges VAT, or remove the Item Tax Template from the item. |
-| "Customer Address Missing" | Select the customer address on the invoice. |
+| "Customer Address Missing" | Select the customer address on the invoice: the customer has a TRN, or the invoice is sent as an e-invoice. |
 | "E-Invoice Was Attempted" | **Block Cancellation After an E-Invoice Was Sent** is on in UAE Compliance Settings. Issue a credit note. |
 | E-invoice stays Generated | The provider was unreachable; it retries on its own. Check **Status Detail** on the log. |
 | Log says provider settings changed | The log was created under another provider or environment. Restore the settings, then use **Retry**. |

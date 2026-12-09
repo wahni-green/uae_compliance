@@ -1,7 +1,7 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from uae_compliance.tests import get_leaf_customer_group, get_uae_test_company
+from uae_compliance.tests import get_customer_group, get_uae_test_company
 
 
 class TestTRNOnMasters(FrappeTestCase):
@@ -9,8 +9,8 @@ class TestTRNOnMasters(FrappeTestCase):
 		customer = frappe.get_doc(
 			{
 				"doctype": "Customer",
-				"customer_group": get_leaf_customer_group(),
 				"customer_name": "_Test UAE Customer",
+				"customer_group": get_customer_group(),
 				"uae_trn": "100-1234-5678-9003",
 			}
 		).insert()
@@ -35,8 +35,8 @@ class TestLegalRegistrationOnParties(FrappeTestCase):
 		return frappe.get_doc(
 			{
 				"doctype": "Customer",
-				"customer_group": get_leaf_customer_group(),
 				"customer_name": "_Test UAE Registration",
+				"customer_group": get_customer_group(),
 				**kwargs,
 			}
 		)
