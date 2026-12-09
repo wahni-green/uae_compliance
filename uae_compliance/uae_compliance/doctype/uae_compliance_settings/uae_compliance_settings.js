@@ -25,18 +25,22 @@ frappe.ui.form.on("UAE E-Invoice Company Setting", {
 		let extra = {};
 		try {
 			extra = JSON.parse(row.extra_config || "{}");
-		} catch (e) {}
+		} catch (e) {
+			// Unreadable Extra Configuration: show the site's own address.
+		}
 		const base = (extra.webhook_base_url || frappe.urllib.get_base_url()).replace(/\/+$/, "");
 		row.webhook_url = `${base}/api/method/uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook.receive?setting=${cdn}`;
 		frm.fields_dict.companies.grid.refresh();
 	},
 
 	register_webhook(frm, cdt, cdn) {
-		frappe.call({
-			method: "uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook.register_webhook",
-			args: { setting: cdn },
-			freeze: true,
-		}).then((r) => frappe.msgprint(r.message));
+		frappe
+			.call({
+				method: "uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook.register_webhook",
+				args: { setting: cdn },
+				freeze: true,
+			})
+			.then((r) => frappe.msgprint(r.message));
 	},
 
 	provider(frm, cdt, cdn) {
