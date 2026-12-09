@@ -3,6 +3,7 @@
 const EXTRA_CONFIG_TEMPLATES = {
 	ClearTax: { timeout: 60, inbound_days: 30 },
 	Microvista: { client_code: "CLIENT_CODE", version: "v1", timeout: 60, inbound_days: 30 },
+	KGRN: { timeout: 60 },
 	"Omega One": { timeout: 60, inbound_days: 30 },
 	Mock: { behavior: "clear" },
 };
