@@ -220,6 +220,8 @@ class TronstrideASP(ASPClient):
 		if status >= 500:
 			raise ServiceProviderError(_("Tronstride failed with HTTP {0}").format(status))
 		if status in (401, 403):
+			# Not a final rejection: that would mark the invoice Rejected for good, and it is only the
+			# key or the company id that is wrong. It is retried and can be retried by hand once fixed.
 			raise ServiceProviderError(
 				_("Tronstride refused the key (HTTP {0}). Check the key and the company id.").format(status)
 			)

@@ -25,8 +25,6 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 TOLERANCE = 0.01
 # Entries Tronstride lets a new submission overwrite or edit; any other status is past that point.
 EDITABLE_STATUSES = ("DRAFT", "VALIDATION_FAILED", "REJECTED", "TRANSMISSION_FAILED")
-# Delivery statuses that are on their way and may still change.
-PENDING_STATUSES = ("DRAFT", "SUBMITTED", "PROCESSING", "VALIDATION_PASSED", "SENDING", "RECEIVED")
 # Buyer endpoints that stand for "no buyer on the network": Tronstride routes those itself.
 PLACEHOLDER_ENDPOINTS = (ENDPOINT_BUYER_NOT_ON_NETWORK, ENDPOINT_EXPORT)
 
@@ -144,6 +142,9 @@ def listing_window(issue_date: str) -> tuple[str, str]:
 
 def problems(body: dict) -> str:
 	"""The text of a refusal. Tronstride uses `error`, `errorKey` or a list of rule failures."""
+	if not isinstance(body, dict):
+		return ""
+
 	errors = body.get("errors")
 	if isinstance(errors, list):
 		errors = "; ".join(

@@ -130,6 +130,12 @@ class TestTronstride(EInvoiceTestCase):
 			with self.assertRaisesRegex(ProviderRejectedError, "ibr-167-ae"):
 				self.provider._request("POST", "/eInvoiceEntry/createFull")
 
+	def test_a_refusal_that_is_not_an_object_still_raises_the_refusal(self):
+		for body in (["bad"], "bad", None):
+			with patch(REQUEST, return_value=reply(body, status=400)):
+				with self.assertRaisesRegex(ProviderRejectedError, "HTTP 400"):
+					self.provider._request("GET", "/eInvoiceEntry")
+
 	def test_a_failure_in_a_200_answer_is_a_refusal(self):
 		body = {"success": False, "errors": [{"rule": "ibr-134-ae", "message": "Seller VAT missing"}]}
 		with patch(REQUEST, return_value=reply(body)):
