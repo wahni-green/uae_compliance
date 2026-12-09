@@ -33,4 +33,4 @@ Omega One tells us when a document changes, so a status or a received purchase i
 - A webhook that cannot reach us for more than 24 hours loses its notices; the scheduler's poll covers it.
 - Decide: register on a button (preferred) or on save; and whether to build this on its own branch (preferred, as it adds a public endpoint).
 
-**Not yet run:** the tests were written but not run, because the bench environment uses Python 3.10 and this Frappe needs 3.11+. Run them, and press Register Webhook against Omega One's sandbox, before relying on this.
+Tests run on 9 December 2026 under Python 3.12: all 648 pass (35 skipped). Still to do: press Register Webhook against Omega One's sandbox.

@@ -667,7 +667,7 @@ class TestValidators(EInvoiceTestCase):
 	def test_goods_need_an_hs_code(self):
 		from uae_compliance.tests import make_einvoice_item
 
-		make_einvoice_item("_Test EInv Goods2", uae_item_type="Goods")
+		make_einvoice_item("_Test EInv Goods2", uae_item_type="Goods", uae_hsn_sac_code="")
 		doc = self.invoice([{"item_code": "_Test EInv Goods2", "rate": 100}])
 		self.assertIn("HS code", " ".join(validate_xml(build_xml(doc)[0])))
 

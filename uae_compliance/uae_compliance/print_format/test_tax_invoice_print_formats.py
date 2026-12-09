@@ -48,7 +48,14 @@ class TestTaxInvoicePrintFormats(FrappeTestCase):
 		invoice = create_submitted_sales_invoice(customer="_Test UAE Customer")
 		# An invoice cannot be submitted without it, but an older one can lack it.
 		frappe.db.set_value(
-			"Sales Invoice", invoice.name, {"customer_address": None, "address_display": None}
+			"Sales Invoice",
+			invoice.name,
+			{
+				"customer_address": None,
+				"address_display": None,
+				"company_address": None,
+				"company_address_display": None,
+			},
 		)
 
 		html = _print(invoice, "UAE Tax Invoice")
