@@ -16,14 +16,29 @@ A fourth provider next to Microvista, ClearTax and Omega One, behind the same `A
 - **Receiving:** KGRN calls our endpoint with `POST` and the same 217-field JSON (without `PushState`) as the body. The delivery details are headers: `X-KGRN-Event` (`ap.invoice.received`, `ap.credit_note.received`, `erp.webhook.test`), `X-KGRN-Doc-Type`, `X-KGRN-Record-Id`, `X-KGRN-Instance-Id`, `X-KGRN-Received-At`, `X-KGRN-Sender-Id`, `X-KGRN-Receiver-Id`, `X-KGRN-Entity-Id` and `X-KGRN-Entity-Trn`. We answer 2xx. Any other answer is shown as failed in the KGRN portal, where it can be resent. KGRN switches this on per entity ("Use API v2 payload"). Version 1 (an envelope) stays the default.
 - **Calls from KGRN are authenticated with a scheme we choose:** none, Bearer, Basic, API key (header or query), OAuth 2.0, JWT, Hawk, OAuth 1.0a or Digest. Bearer or an API key is enough.
 
-## Blocking questions for KGRN
-The documents do not answer these, and the build depends on them.
-1. **Status.** There is no call to read a document's status by `recordId`. The documents mention a "read API" and never describe it. Without it, `get_status` has nothing to call, and a `PEPPOL_QUEUED` invoice never shows its final result. What is the call?
-2. **Outbound webhook.** Is there a callback when a queued or sent document changes status? Only the inbound delivery is documented.
-3. **Credential check.** Is there a harmless call that tests a token (like Omega One's `/ping`)? Without one, `validate_credentials` would need to post a draft, which leaves a record.
-4. **Sandbox.** Is UAT a full Access Point, and which Peppol receivers can it reach? What are the quotas, and what consumes one (a `BYPASSED` deemed supply does)? Are there rate limits?
-5. **Inbound.** Is there a list call to fetch received invoices (a backstop when a push fails)? The portal can resend, but we cannot call it.
-6. **Timeouts and retries.** How long may a send take, and may we retry a timed-out send with the same reference safely?
+## Questions for KGRN
+The documents do not answer these. 1 to 3 block the build; the message to send is kept locally in `asp/kgrn/questions-for-kgrn.md` (not committed). Write each answer under its question when KGRN replies, and then finish the matching item below. **Sent: not yet.**
+
+**Blocking**
+1. **Reading a status.** What call returns the status of an invoice by `recordId` (the pack mentions a "read API" and does not describe it): method, path and values? Needed most for `PEPPOL_QUEUED`, to learn when it clears or fails. Decides `get_status`. Answer:
+2. **Status callbacks.** Is there a webhook when a sent or queued invoice changes status? Only the delivery of received invoices is documented. Decides whether `get_status` can wait for a push. Answer:
+3. **Testing a token.** Is there a call that checks a token without creating a record, and that returns the TRN and the registered Peppol ID of the token? Decides `validate_credentials` and the seller TRN and electronic address checks. Answer:
+
+**Sandbox and limits**
+4. Is UAT a full Access Point, and which Peppol receivers can it reach (a test receiver ID)? Answer:
+5. What are the quotas in UAT and live, what uses one (a `BYPASSED` deemed supply does), what are the rate limits, and what does a 429 look like? Answer:
+6. How long can a send take, and is it safe to send again with the same `ReferenceNumber` after a timeout? Answer:
+
+**Received invoices**
+7. Is there a call that lists received invoices, as a backstop when our endpoint was down? Decides `fetch_inbound`. Answer:
+8. Which header or field identifies a delivered document? There is no document UUID, and we use `X-KGRN-Instance-Id`. Is that right? Answer:
+
+**Behaviour to confirm**
+9. **Payment means.** We send `PaymentMeansCode` `1` with no account number. Is that accepted, or is an account number needed? Answer:
+10. **Deemed supply.** Is the `BYPASSED` case (stored as rejected, but accepted and counted against the quota) decided? We show it as Submitted. Answer:
+11. **Registered Peppol ID.** KGRN uses the ID registered for the token as the seller's electronic address. If ours differs, is the invoice rejected or the value replaced? Answer:
+
+Also ask: whether a newer version of the pack exists, and the dates UAT and live are ready for us.
 
 ## Mapping to the interface
 - [x] `einvoice/asp_clients/kgrn.py`, `@register_provider`, listed in `registry._load_adapters` and in the provider options. Settings: Endpoint URL (the host, to choose UAT or live), Client Secret (the entity token); Extra Configuration `timeout` (and `inbound_days` if a list call exists). Required settings: `endpoint_url`, `client_secret`
@@ -35,7 +50,7 @@ The documents do not answer these, and the build depends on them.
   - `ALREADY_SUBMITTED` -> not a failure: return the held document as sent
   - `PEPPOL_QUEUED` -> Submitted, with a note. It is not an error, because KGRN retries
   - 401 token errors -> an auth failure the user must fix; 503 `AUTH_CHECK_FAILED`, 5xx, 429 and timeouts -> the retryable errors
-- [ ] `get_status`: depends on question 1. Provider reference is `recordId`. For now it returns Submitted with a note that KGRN has no status call, so a document that was not Cleared by the send stays Submitted
+- [ ] `get_status`: depends on question 1 (and 2). Provider reference is `recordId`. For now it returns Submitted with a note that KGRN has no status call, so a document that was not Cleared by the send stays Submitted
 - [ ] `validate_credentials`: depends on question 3
 - [ ] `fetch_inbound`: depends on question 5. Without a list call it returns nothing and inbound documents arrive only by push
 - [ ] A rejected number is never sent again, as for the other providers (decided in [Phase 9](phase-9-cleartax-adapter.md)). KGRN would allow a corrected resend of a draft, but the log's Retry stays gone for Rejected. A `VALIDATION_FAILED` that is caught by our own validators first never reaches KGRN
