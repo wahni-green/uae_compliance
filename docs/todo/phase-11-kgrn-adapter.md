@@ -52,7 +52,7 @@ Also ask: whether a newer version of the pack exists, and the dates UAT and live
   - 401 token errors -> an auth failure the user must fix; 503 `AUTH_CHECK_FAILED`, 5xx, 429 and timeouts -> the retryable errors
 - [ ] `get_status`: depends on question 1 (and 2). Provider reference is `recordId`. For now it returns Submitted with a note that KGRN has no status call, so a document that was not Cleared by the send stays Submitted
 - [ ] `validate_credentials`: depends on question 3
-- [ ] `fetch_inbound`: depends on question 5. Without a list call it returns nothing and inbound documents arrive only by push
+- [ ] `fetch_inbound`: depends on question 7. Without a list call it returns nothing and inbound documents arrive only by push
 - [ ] A rejected number is never sent again, as for the other providers (decided in [Phase 9](phase-9-cleartax-adapter.md)). KGRN would allow a corrected resend of a draft, but the log's Retry stays gone for Rejected. A `VALIDATION_FAILED` that is caught by our own validators first never reaches KGRN
 
 ## Inbound push receiver
