@@ -19,6 +19,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 	ENDPOINT_BUYER_NOT_ON_NETWORK,
 	ENDPOINT_EXPORT,
 	ENDPOINT_SCHEME,
+	LEGAL_REGISTRATION_TYPES,
 )
 
 TOLERANCE = 0.01
@@ -159,13 +160,17 @@ def _party_payload(prefix: str, party: dict) -> dict:
 	address = party.get("address") or {}
 	endpoint = party.get("endpoint") or ""
 	on_network = endpoint not in PLACEHOLDER_ENDPOINTS
+	legal_type = LEGAL_REGISTRATION_TYPES.get(party.get("legal_type"))
 	payload = {
 		f"{prefix}RegisteredName": party["legal_name"],
 		f"{prefix}Name": party["name"],
 		f"{prefix}VatTrn": party.get("trn"),
 		f"{prefix}LegalRegistrationId": party.get("legal_id"),
-		f"{prefix}LegalRegistrationType": party.get("legal_type"),
-		f"{prefix}LegalRegistrationAuthority": party.get("authority") or party.get("passport_country"),
+		f"{prefix}LegalRegistrationType": legal_type,
+		# The authority of a passport is the country that issued it.
+		f"{prefix}LegalRegistrationAuthority": party.get("passport_country")
+		if legal_type == "PAS"
+		else party.get("authority"),
 		f"{prefix}AddressLine1": address.get("street"),
 		f"{prefix}City": address.get("city"),
 		f"{prefix}CountrySubdivision": address.get("subdivision"),
@@ -197,8 +202,9 @@ def _line_payload(line: dict) -> dict:
 			"lineNetAmount": line["net_amount"],
 			"taxCategory": line["category_code"],
 			"taxRatePercent": line["rate"] if line["category_code"] not in ("E", "O") else None,
-			# Must be empty on an exempt line.
-			"lineTaxAmount": line["vat_amount"] if line["category_code"] != "E" else None,
+			# Sent as 0 on an exempt line, although the reference says to leave it empty: without it the
+			# line's amount is dropped and rule ibr-194-ae fails (found against the sandbox).
+			"lineTaxAmount": line["vat_amount"],
 			"inclVatAmount": line["total"],
 			"vatExemptReasonCode": line.get("exemption_reason_code"),
 			"rcmCode": line.get("nature_code"),

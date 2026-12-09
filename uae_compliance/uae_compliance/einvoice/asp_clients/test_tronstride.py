@@ -257,6 +257,17 @@ class TestTronstride(EInvoiceTestCase):
 		self.assertEqual(payload["vatInAccountingCurrency"], 18.36)
 		self.assertEqual(payload["totalInLocalCurrency"], 385.61)
 
+	def test_the_registration_type_is_sent_as_its_code(self):
+		model = self.document().model
+		model["seller"].update(legal_type="Trade License", authority="Dubai Economy")
+		model["buyer"].update(legal_type="Passport", authority="ignored", passport_country="IN")
+		payload = mapping.invoice_payload(model, 20, "SANDBOX")
+
+		self.assertEqual(payload["sellerLegalRegistrationType"], "TL")
+		self.assertEqual(payload["sellerLegalRegistrationAuthority"], "Dubai Economy")
+		self.assertEqual(payload["buyerLegalRegistrationType"], "PAS")
+		self.assertEqual(payload["buyerLegalRegistrationAuthority"], "IN")
+
 	def test_a_buyer_without_a_tin_is_not_given_a_participant_id(self):
 		model = self.document().model
 		model["buyer"]["endpoint"] = "9900000098"
@@ -266,14 +277,14 @@ class TestTronstride(EInvoiceTestCase):
 		self.assertNotIn("buyerOtherId", payload)
 		self.assertTrue(payload["supplierParticipantId"].startswith("0235:"))
 
-	def test_exempt_lines_carry_a_reason_and_no_tax_amount(self):
+	def test_exempt_lines_carry_a_reason_and_a_zero_tax_amount(self):
 		invoice = self.invoice([{"item_code": "_Test EInv Exempt", "rate": 100, "qty": 1}], submit=True)
 		_xml, _summary, model = build_document(invoice)
 		line = mapping.invoice_payload(model, 20, "SANDBOX")["lines"][0]
 
 		self.assertEqual(line["taxCategory"], "E")
 		self.assertTrue(line["vatExemptReasonCode"])
-		self.assertNotIn("lineTaxAmount", line)
+		self.assertEqual(line["lineTaxAmount"], 0)
 		self.assertNotIn("taxRatePercent", line)
 
 	# ---------------------------------------------------------------- status
