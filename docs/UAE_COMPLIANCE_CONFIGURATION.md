@@ -61,6 +61,23 @@ The key belongs to one company in Omega One, so give each company its own row. I
 
 **Webhooks (optional).** Omega One can tell us when a document changes or a purchase invoice arrives, so the status usually shows sooner than at the next poll (how soon depends on Omega One and the background queue). The site must be reachable over public HTTPS, and Omega must open its host first (otherwise registration says to ask Omega to open it). The key also needs the scope `webhooks:manage`. Save the row, then press **Register Webhook**: the secret is stored and Omega One's test call is shown. Pressing it again for the same address gives the webhook a new secret. Omega One allows 3 active webhooks per client. Polling stays on as the backstop; a development site without public HTTPS stays on polling alone.
 
+### KGRN
+| Field | Value |
+|---|---|
+| Provider | KGRN |
+| Endpoint URL | the host: `https://uat.kgrnaudit.com` for UAT, `https://live.kgrnaudit.com` for production |
+| Client ID | not used |
+| Client Secret | the entity's API token (`kgrn_out_...`), from your KGRN contact |
+| Extra Configuration | optional JSON: `timeout` in seconds (default 60), and `webhook_base_url` (the public address of this site, for a site behind a tunnel) |
+| Webhook URL | read-only: the address KGRN calls with received invoices |
+| Webhook Secret | a token you choose, to paste into KGRN's portal as the Bearer token of that call |
+
+The token belongs to one entity at KGRN, so give each company its own row. The company's TRN must be the one the token belongs to. KGRN uses the Peppol ID registered for the token as the seller's electronic address, so it must be the company's TIN.
+
+**Received invoices.** KGRN pushes them; this app does not fetch them. Give your KGRN contact the Webhook URL and the Webhook Secret as a Bearer token, and ask them to switch on *Use API v2 payload* for the entity. The site must be reachable over public HTTPS. A delivery for another entity's TRN is answered with 422 so that KGRN shows it as failed.
+
+**Not available yet.** KGRN documents no call to read a status, to check a token or to list received invoices. A sent invoice stays Submitted unless the send itself answered Cleared, and a wrong token shows at the first send. See [Phase 11](todo/phase-11-kgrn-adapter.md).
+
 ### ClearTax
 | Field | Value |
 |---|---|

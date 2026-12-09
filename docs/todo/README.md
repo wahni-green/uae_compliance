@@ -13,10 +13,12 @@ Phase checklists for [UAE_COMPLIANCE_PLAN.md](../UAE_COMPLIANCE_PLAN.md). Tick i
 - [Phase 8 – Purchase reconciliation](phase-8-purchase-reconciliation.md)
 - [Phase 9 – ClearTax ASP adapter](phase-9-cleartax-adapter.md)
 - [Phase 10 – Omega One webhooks](phase-10-omega-one-webhooks.md)
+- [Phase 11 – KGRN ASP adapter](phase-11-kgrn-adapter.md)
 
 ## Remaining work (kept in step with the phase checklists)
 
 **To build**
+- KGRN adapter: send, the mapper and the inbound receiver are built from the documents only. Still to do, blocked on KGRN's answers: `get_status`, `validate_credentials`, `fetch_inbound`, a run against UAT ([Phase 11](phase-11-kgrn-adapter.md)).
 - Omega One webhooks: receiver, registration and docs are written; the tests still have to be run ([Phase 10](phase-10-omega-one-webhooks.md)).
 - ClearTax follow-up: inbound documents have not been run against a real received document ([Phase 9](phase-9-cleartax-adapter.md)).
 - Self-billing documents (on hold: Microvista issues a type 389 as a standard invoice; [Phase 6](phase-6-einvoicing-pint-ae.md)).
