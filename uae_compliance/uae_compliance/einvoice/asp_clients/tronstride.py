@@ -43,6 +43,8 @@ PAGE_SIZE = 200
 ENVIRONMENTS = {"Sandbox": "SANDBOX", "Production": "LIVE"}
 # The file of an inbound entry that holds the document as it was received.
 INBOUND_FILE = "inbound_receive"
+# Refusals about the account, not the document: they end once the plan is changed, so they are retried.
+ACCOUNT_ERRORS = ("document.limit.exist", "document.plan.missing")
 
 
 @register_provider
@@ -193,13 +195,17 @@ class TronstrideASP(ASPClient):
 
 		# A refusal can arrive as a 200 with `success: false`, as the XML endpoints do.
 		if isinstance(body, dict) and body.get("success") is False:
-			raise ProviderRejectedError(mapping.problems(body) or _("Tronstride refused the request"))
+			self._refuse(body, _("Tronstride refused the request"))
 
 		return body
 
 	def _download(self, path: str, params: dict) -> bytes:
+		"""A file. A JSON answer is a refusal, never the file, even with a 200."""
 		response = self._send("GET", path, params=params)
 		self._check(response)
+		if "json" in (response.headers.get("Content-Type") or "").lower():
+			self._refuse(response.json(), _("Tronstride did not return the file"))
+
 		return response.content
 
 	def _send(self, method: str, path: str, **kwargs):
@@ -227,11 +233,20 @@ class TronstrideASP(ASPClient):
 			)
 		if status >= 400:
 			try:
-				text = mapping.problems(response.json())
+				body = response.json()
 			except ValueError:
-				text = ""
+				body = None
 
-			raise ProviderRejectedError(text or f"HTTP {status}")
+			TronstrideASP._refuse(body, f"HTTP {status}")
+
+	@staticmethod
+	def _refuse(body, fallback: str):
+		"""Raise a refusal: final, unless it is about the account (see ACCOUNT_ERRORS)."""
+		text = mapping.problems(body) or fallback
+		if isinstance(body, dict) and body.get("errorKey") in ACCOUNT_ERRORS:
+			raise ServiceProviderLimitExceededError(text)
+
+		raise ProviderRejectedError(text)
 
 
 def unwrap_document(content: bytes) -> bytes:

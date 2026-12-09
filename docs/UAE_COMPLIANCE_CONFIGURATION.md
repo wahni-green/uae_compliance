@@ -70,7 +70,7 @@ The key belongs to one company in Omega One, so give each company its own row. I
 | Client Secret | the organisation's API key (`X-API-KEY`), from *Settings > API Keys* in Tronstride |
 | Extra Configuration | optional JSON: `inbound_days` (how far back received invoices are listed, default 30) and `timeout` in seconds (default 60) |
 
-The Environment of the row decides where an invoice goes: Sandbox is Tronstride's `SANDBOX` (the Peppol test network, nothing real is sent) and Production is `LIVE`. An entry that Tronstride stores in another environment than the row's is not submitted. Use the sandbox until an invoice and a credit note have reached Delivered and Cleared. Webhooks are not used yet: the scheduler polls.
+The Environment of the row decides where an invoice goes: Sandbox is Tronstride's `SANDBOX` (the Peppol test network, nothing real is sent) and Production is `LIVE`. An entry that Tronstride reports in another environment than the row's is not submitted, but the sandbox does not report it, so the check does not apply there: confirm the company's default environment in Tronstride. Use the sandbox until an invoice and a credit note have reached Delivered and Cleared. Webhooks are not used yet: the scheduler polls.
 
 ### ClearTax
 | Field | Value |

@@ -29,9 +29,10 @@ from uae_compliance.uae_compliance.einvoice.test_pint_ae import EInvoiceTestCase
 REQUEST = "uae_compliance.uae_compliance.einvoice.asp_clients.tronstride.requests.request"
 
 
-def reply(body=None, status=200, content=b""):
+def reply(body=None, status=200, content=b"", content_type="application/xml"):
 	response = MagicMock()
 	response.status_code = status
+	response.headers = {"Content-Type": content_type}
 	response.json.return_value = body
 	response.content = content
 	return response
@@ -135,6 +136,23 @@ class TestTronstride(EInvoiceTestCase):
 			with patch(REQUEST, return_value=reply(body, status=400)):
 				with self.assertRaisesRegex(ProviderRejectedError, "HTTP 400"):
 					self.provider._request("GET", "/eInvoiceEntry")
+
+	def test_a_refusal_about_the_account_is_retried(self):
+		for key in ("document.limit.exist", "document.plan.missing"):
+			body = {"success": False, "errorKey": key}
+			for answer in (reply(body), reply(body, status=400)):
+				with patch(REQUEST, return_value=answer):
+					self.assertRaises(
+						ServiceProviderLimitExceededError,
+						self.provider._request,
+						"POST",
+						"/eInvoiceEntry/createFull",
+					)
+
+	def test_a_json_answer_is_not_a_downloaded_file(self):
+		answer = reply({"success": False, "errorKey": "Document not found"}, content_type="application/json")
+		with patch(REQUEST, return_value=answer):
+			self.assertRaises(ProviderRejectedError, self.provider._download, "/print/orgxml/1", {})
 
 	def test_a_failure_in_a_200_answer_is_a_refusal(self):
 		body = {"success": False, "errors": [{"rule": "ibr-134-ae", "message": "Seller VAT missing"}]}
