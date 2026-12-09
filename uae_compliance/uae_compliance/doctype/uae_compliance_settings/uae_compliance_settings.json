@@ -69,7 +69,8 @@
   "info_request_section",
   "info_request_validity_days",
   "info_request_reminder_days",
-  "info_request_max_reminders"
+  "info_request_max_reminders",
+  "info_request_daily_limit"
  ],
  "fields": [
   {
@@ -245,6 +246,12 @@
    "fieldtype": "Int",
    "label": "Maximum Reminders (0 to Stop)",
    "default": "2"
+  },
+  {
+   "fieldname": "info_request_daily_limit",
+   "fieldtype": "Int",
+   "label": "Daily Email Limit (0 for None)",
+   "default": "500"
   }
  ]
 }

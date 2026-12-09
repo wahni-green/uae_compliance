@@ -54,7 +54,12 @@ function show_request_counts(dialog) {
 					message.without_email,
 				])}</p>`
 			);
-			dialog.get_primary_btn().prop("disabled", !message.to_send);
+			if (message.daily_room !== null && message.daily_room < message.to_send) {
+				dialog.get_field("counts").$wrapper.append(
+					`<p class="text-muted">${__("The daily email limit leaves room for {0} more today. Run the action again tomorrow for the rest.", [message.daily_room])}</p>`
+				);
+			}
+			dialog.get_primary_btn().prop("disabled", !message.to_send || message.daily_room === 0);
 		});
 }
 

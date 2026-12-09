@@ -325,7 +325,7 @@ jinja = {
 }
 
 scheduler_events = {
-	"daily": ["uae_compliance.uae_compliance.party_request.sender.process_daily"],
+	"daily_long": ["uae_compliance.uae_compliance.party_request.sender.process_daily"],
 	"cron": {
 		"*/5 * * * *": ["uae_compliance.uae_compliance.einvoice.pipeline.process_pending"],
 	},

@@ -82,6 +82,25 @@ def make_request(customer, **values):
 submit = inspect.unwrap(public_form.submit)
 
 
+def daily_limit(limit):
+	"""The daily email limit, without a write to the settings that the jobs' commits would keep."""
+	real = sender.get_setting
+	return patch.object(
+		sender, "get_setting", lambda name: limit if name == "info_request_daily_limit" else real(name)
+	)
+
+
+def only(customers):
+	"""Limits the bulk query to these customers: the test site holds others, and the job commits."""
+	real = sender.customer_rows
+
+	def rows(scope, skip=(), limit=None, with_email=None):
+		found = real(scope, skip=skip, with_email=with_email)
+		return [row for row in found if row.name in customers][: limit or None]
+
+	return patch.object(sender, "customer_rows", rows)
+
+
 def fake_request(files):
 	return SimpleNamespace(files=files, host="localhost", headers={})
 
@@ -102,6 +121,7 @@ class TestPartyRequest(FrappeTestCase):
 
 	def tearDown(self):
 		frappe.db.rollback()
+		frappe.clear_cache()
 		frappe.db.delete(DOCTYPE)
 
 	def test_token_must_match_and_be_open(self):
@@ -145,6 +165,57 @@ class TestPartyRequest(FrappeTestCase):
 		self.assertNotIn(self.customer, eligible_customers(SCOPE_MISSING))
 		RequestSender().send(self.customer)
 		self.assertNotIn(self.customer, eligible_customers(SCOPE_ALL))
+
+	def test_bulk_runs_in_chunks_and_stops_at_the_daily_limit(self):
+		customers = [make_customer(f"_Test PIR Bulk {i}", f"bulk{i}@example.com") for i in range(5)]
+		jobs = []
+		with (
+			only(customers),
+			patch.object(sender, "CHUNK_SIZE", 2),
+			patch.object(frappe, "enqueue", lambda fn, queue, **kw: jobs.append(kw)),
+		):
+			sender.run_bulk(SCOPE_ALL, "Administrator", 5)
+			self.assertEqual(len(jobs), 1)  # 2 sent, the next chunk is queued
+			self.assertEqual(frappe.db.count(DOCTYPE), 2)
+
+			with daily_limit(3):
+				sender.run_bulk(**jobs.pop())
+				# The limit leaves room for one more, then the run ends with customers still to send.
+				self.assertEqual((len(jobs), frappe.db.count(DOCTYPE)), (0, 3))
+				self.assertEqual(len(eligible_customers(SCOPE_ALL)), 2)
+
+	def test_a_failing_customer_is_not_retried_by_the_next_chunk(self):
+		customers = [make_customer(f"_Test PIR Fail {i}", f"fail{i}@example.com") for i in range(2)]
+		jobs = []
+		real_send = RequestSender.send
+
+		def send(sender_self, customer):
+			if customer == customers[0]:
+				frappe.throw("boom")
+			return real_send(sender_self, customer)
+
+		with (
+			only(customers),
+			patch.object(sender, "CHUNK_SIZE", 1),
+			patch.object(frappe, "enqueue", lambda fn, queue, **kw: jobs.append(kw)),
+			patch.object(RequestSender, "send", send),
+		):
+			sender.run_bulk(SCOPE_ALL, "Administrator", 2)
+			while jobs:
+				sender.run_bulk(**jobs.pop())
+
+		self.assertEqual(frappe.db.get_value(DOCTYPE, {"customer": customers[1]}, "status"), "Sent")
+		self.assertFalse(frappe.db.exists(DOCTYPE, {"customer": customers[0]}))
+
+	def test_reminders_stop_at_the_daily_limit(self):
+		for i in range(3):
+			customer = make_customer(f"_Test PIR Remind {i}", f"remind{i}@example.com")
+			request, _token = make_request(customer, recipient_email=f"remind{i}@example.com")
+			request.db_set("last_sent_on", add_days(now_datetime(), -8))
+
+		with daily_limit(2):
+			sender.process_daily()
+		self.assertEqual(self.sendmail.call_count, 2)
 
 	def test_daily_job_expires_links_and_reminds_once_due(self):
 		request, _token = make_request(self.customer, recipient_email="owner@example.com")

@@ -97,6 +97,8 @@ E-invoices need each customer's TRN, TIN, legal registration and address. Custom
 3. The answer is **not** applied yet. It is saved as a **UAE Party Information Request** with the status Submitted. Open it, check the values and the documents, and choose **Approve** to update the customer, its primary address and its primary contact (the documents are filed on the customer too), or **Reject** with a reason. The customer name changes only if **Update Customer Name on Approval** is ticked. The bank account number and the Digital Location Number stay on the request: the customer has no field for them.
 4. A link works once and expires after the **Link Validity (Days)** in the settings. A reminder with the same link is sent every **Days Between Reminders**, up to **Maximum Reminders** (0 stops reminders). To send a new link after a rejection or an expiry, send the request again.
 
+A large send runs in the background in chunks of 500 customers and shows its progress. The **Daily Email Limit** in the settings (default 500, 0 for none) caps the emails sent in a day, reminders included, so that your mail provider does not throttle the site. When the limit is reached the run ends and lists how many customers are left: run the action again the next day. Customers who already have an open request are skipped, so running it again never sends twice.
+
 The site needs a default outgoing Email Account.
 
 ## 7. When something looks wrong
