@@ -352,6 +352,109 @@ class TestTronstride(EInvoiceTestCase):
 
 		self.assertEqual(result.status, STATUS_CLEARED)
 
+	# ---------------------------------------------------------------- webhooks
+
+	URL = "https://site.example/api/method/x?setting=ROW"
+
+	def subscription(self, **changes):
+		return {
+			"id": 5,
+			"environment": "SANDBOX",
+			"url": self.URL,
+			"status": "PENDING_VERIFICATION",
+			**changes,
+		}
+
+	def test_a_new_subscription_is_made_for_the_environment_with_the_events(self):
+		fake = FakeTronstride(
+			{
+				("GET", "/webhookSubscriptions"): reply({"subscriptions": [], "success": True}),
+				("POST", "/webhookSubscriptions"): reply(
+					{**self.subscription(), "secret": "whsec_new", "success": True}
+				),
+			}
+		)
+		with patch(REQUEST, fake):
+			secret, _tested = self.provider.register_webhook(self.URL)
+
+		self.assertEqual(secret, "whsec_new")
+		sent = fake.sent("POST", "/webhookSubscriptions")["json"]
+		self.assertEqual((sent["companyId"], sent["environment"], sent["url"]), (20, "SANDBOX", self.URL))
+		self.assertIn("invoice.received", sent["eventTypes"])
+		self.assertEqual((self.provider.webhook_id, self.provider.webhook_active), (5, False))
+
+	def test_the_subscription_for_the_address_gets_a_new_secret(self):
+		fake = FakeTronstride(
+			{
+				("GET", "/webhookSubscriptions"): reply(
+					{"subscriptions": [self.subscription(status="ACTIVE")]}
+				),
+				("POST", "/webhookSubscriptions/5/rotateSecret"): reply(
+					{**self.subscription(status="ACTIVE"), "secret": "whsec_rotated", "success": True}
+				),
+			}
+		)
+		with patch(REQUEST, fake):
+			secret, _tested = self.provider.register_webhook(self.URL)
+
+		self.assertEqual(secret, "whsec_rotated")
+		self.assertNotIn("POST /webhookSubscriptions", fake.paths())
+		self.assertTrue(self.provider.webhook_active)
+
+	def test_a_subscription_for_another_address_is_not_touched(self):
+		other = self.subscription(url="https://elsewhere.example/hook")
+		fake = FakeTronstride({("GET", "/webhookSubscriptions"): reply({"subscriptions": [other]})})
+		with patch(REQUEST, fake), self.assertRaisesRegex(ProviderRejectedError, "elsewhere.example"):
+			self.provider.register_webhook(self.URL)
+
+		self.assertEqual(fake.paths(), ["GET /webhookSubscriptions"])
+
+	def test_a_subscription_of_the_other_environment_is_not_in_the_way(self):
+		live = self.subscription(environment="LIVE", url="https://elsewhere.example/hook")
+		fake = FakeTronstride(
+			{
+				("GET", "/webhookSubscriptions"): reply({"subscriptions": [live]}),
+				("POST", "/webhookSubscriptions"): reply(
+					{**self.subscription(), "secret": "s", "success": True}
+				),
+			}
+		)
+		with patch(REQUEST, fake):
+			self.provider.register_webhook(self.URL)
+
+		self.assertIn("POST /webhookSubscriptions", fake.paths())
+
+	def test_a_pending_subscription_is_verified_and_tested(self):
+		self.provider.webhook_id, self.provider.webhook_active = 5, False
+		fake = FakeTronstride(
+			{
+				("POST", "/webhookSubscriptions/5/verify"): reply({"success": True}),
+				("POST", "/webhookSubscriptions/5/test"): reply({"success": True, "httpStatus": 200}),
+			}
+		)
+		with patch(REQUEST, fake):
+			tested = self.provider.verify_webhook()
+
+		self.assertEqual(
+			fake.paths(), ["POST /webhookSubscriptions/5/verify", "POST /webhookSubscriptions/5/test"]
+		)
+		self.assertIn("200", tested)
+
+	def test_an_active_subscription_is_only_tested(self):
+		self.provider.webhook_id, self.provider.webhook_active = 5, True
+		fake = FakeTronstride({("POST", "/webhookSubscriptions/5/test"): reply({"success": True})})
+		with patch(REQUEST, fake):
+			self.provider.verify_webhook()
+
+		self.assertEqual(fake.paths(), ["POST /webhookSubscriptions/5/test"])
+
+	def test_a_failed_verification_carries_tronstrides_reason(self):
+		self.provider.webhook_id, self.provider.webhook_active = 5, False
+		body = {"success": False, "errorKey": "endpoint.returned.405", "httpStatus": 405}
+		with patch(REQUEST, return_value=reply(body)):
+			with self.assertRaisesRegex(ProviderRejectedError, "endpoint.returned.405"):
+				self.provider.verify_webhook()
+
 	# ---------------------------------------------------------------- inbound
 
 	def test_inbound_skips_known_entries_and_fetches_the_document(self):

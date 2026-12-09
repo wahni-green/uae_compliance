@@ -45,12 +45,16 @@ ENVIRONMENTS = {"Sandbox": "SANDBOX", "Production": "LIVE"}
 INBOUND_FILE = "inbound_receive"
 # Refusals about the account, not the document: they end once the plan is changed, so they are retried.
 ACCOUNT_ERRORS = ("document.limit.exist", "document.plan.missing")
+WEBHOOK_EVENTS = ["invoice.status_updated", "invoice.document_ready", "invoice.received"]
 
 
 @register_provider
 class TronstrideASP(ASPClient):
 	name = "Tronstride"
 	required_settings = ("endpoint_url", "client_id", "client_secret")
+	#: Set by register_webhook: the subscription to verify, and whether it already is.
+	webhook_id: int | None = None
+	webhook_active = False
 
 	# ------------------------------------------------------------------ the interface
 
@@ -106,6 +110,56 @@ class TronstrideASP(ASPClient):
 				documents.append(InboundDocument(provider_reference=reference, xml=xml))
 
 		return documents
+
+	def register_webhook(self, url: str) -> tuple[str, str]:
+		"""Make the subscription Tronstride is to call `url` through, or, when there already is one for
+		the address, give it a new secret: the secret is only shown when it is made. Returns the secret.
+
+		The subscription still has to be verified (`verify_webhook`), and that is a call from Tronstride
+		to us that is signed with the secret, so the caller must keep the secret first. There is only
+		one subscription per company and environment; one for another address is not ours to change."""
+		held = self._subscription()
+		if held and held["url"] != url:
+			raise ProviderRejectedError(
+				_(
+					"Tronstride already has a webhook for {0} that calls {1}. Delete it in Tronstride first."
+				).format(self.environment, held["url"])
+			)
+
+		if held:
+			made = self._request("POST", f"/webhookSubscriptions/{held['id']}/rotateSecret")
+		else:
+			made = self._request(
+				"POST",
+				"/webhookSubscriptions",
+				json={
+					"companyId": self.company_id,
+					"environment": self.environment,
+					"url": url,
+					"eventTypes": WEBHOOK_EVENTS,
+					"description": "UAE Compliance",
+				},
+			)
+
+		self.webhook_id = made["id"]
+		self.webhook_active = made.get("status") == "ACTIVE"
+		return made["secret"], ""
+
+	def verify_webhook(self) -> str:
+		"""Activate the subscription made by register_webhook, once its secret is kept, and have Tronstride
+		call it as a test. Returns what the test call got, as text."""
+		if not self.webhook_active:
+			self._request("POST", f"/webhookSubscriptions/{self.webhook_id}/verify")
+
+		tested = self._request("POST", f"/webhookSubscriptions/{self.webhook_id}/test")
+		return _("HTTP {0}").format(tested.get("httpStatus") or 200)
+
+	def _subscription(self) -> dict | None:
+		body = self._request("GET", "/webhookSubscriptions", params={"companyId": self.company_id})
+		return next(
+			(row for row in body.get("subscriptions") or [] if row.get("environment") == self.environment),
+			None,
+		)
 
 	# ------------------------------------------------------------------ entries
 

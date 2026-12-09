@@ -68,9 +68,13 @@ The key belongs to one company in Omega One, so give each company its own row. I
 | Endpoint URL | the API base: `https://app.aigentrix.ai/external/api/v1` |
 | Client ID | the company's numeric id at Tronstride (the `id` from `GET /companies`), not a name or a code |
 | Client Secret | the organisation's API key (`X-API-KEY`), from *Settings > API Keys* in Tronstride |
-| Extra Configuration | optional JSON: `inbound_days` (how far back received invoices are listed, default 30) and `timeout` in seconds (default 60) |
+| Extra Configuration | optional JSON: `inbound_days` (how far back received invoices are listed, default 30), `timeout` in seconds (default 60) and `webhook_base_url` (the public address of this site, for a site behind a tunnel) |
+| Webhook URL | read-only: the address Tronstride calls |
+| Webhook Secret | filled by *Register Webhook* |
 
-The Environment of the row decides where an invoice goes: Sandbox is Tronstride's `SANDBOX` (the Peppol test network, nothing real is sent) and Production is `LIVE`. An entry that Tronstride reports in another environment than the row's is not submitted, but the sandbox does not report it, so the check does not apply there: confirm the company's default environment in Tronstride. Use the sandbox until an invoice and a credit note have reached Delivered and Cleared. Webhooks are not used yet: the scheduler polls.
+The Environment of the row decides where an invoice goes: Sandbox is Tronstride's `SANDBOX` (the Peppol test network, nothing real is sent) and Production is `LIVE`. An entry that Tronstride reports in another environment than the row's is not submitted, but the sandbox does not report it, so the check does not apply there: confirm the company's default environment in Tronstride. Use the sandbox until an invoice and a credit note have reached Delivered and Cleared. The scheduler polls; webhooks (below) only make the status show sooner.
+
+**Webhooks (optional).** Tronstride can tell us when an invoice changes, its documents are ready or an invoice arrives. The site must be reachable over public HTTPS (Tronstride refuses `http://`, localhost and private addresses), and the site needs at least two web workers: Tronstride verifies the address with a call to this site while the registration is waiting for its answer. Save the row, then press **Register Webhook**: the subscription is made, its secret stored, and Tronstride verifies and tests the address. Pressing it again for the same address gives the subscription a new secret. Tronstride allows one webhook per company and environment, so one that calls another address has to be deleted in Tronstride first; it is never replaced. A development site without public HTTPS stays on polling alone.
 
 ### ClearTax
 | Field | Value |
