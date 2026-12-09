@@ -114,11 +114,10 @@ def handle_document(company: str, data: dict) -> None:
 
 
 def handle_purchase_invoices(company: str) -> None:
-	from uae_compliance.uae_compliance.einvoice.inbound import receive as receive_inbound
+	from uae_compliance.uae_compliance.einvoice.inbound import receive_one_at_a_time
 
 	frappe.set_user("Administrator")
-	receive_inbound(company)
-	frappe.db.commit()  # nosemgrep
+	receive_one_at_a_time(company)
 
 
 def webhook_url(setting: str, extra: dict) -> str:

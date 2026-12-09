@@ -298,3 +298,19 @@ class TestInbound(PipelineTestCase):
 		pipeline.process_pending()
 
 		self.assertTrue(frappe.db.exists("UAE E-Invoice Log", {"provider_reference": "REF-8"}))
+
+
+class TestInboundOneAtATime(PipelineTestCase):
+	def test_a_run_commits_before_the_company_is_free_for_the_next(self):
+		order = []
+		with (
+			patch.object(inbound, "receive", side_effect=lambda company: order.append("fetch") or 2),
+			patch.object(frappe.db, "commit", side_effect=lambda: order.append("commit")),
+			patch.object(inbound, "filelock") as lock,
+		):
+			lock.return_value.__exit__.side_effect = lambda *args: order.append("release")
+			received = inbound.receive_one_at_a_time(self.company)
+
+		self.assertEqual(received, 2)
+		self.assertEqual(order, ["fetch", "commit", "release"])
+		self.assertIn(self.company.lower().replace(" ", "_"), lock.call_args.args[0])
