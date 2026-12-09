@@ -88,6 +88,17 @@ Open the report **UAE Purchase Reconciliation**, choose the company and period a
 
 The **UAE Compliance** workspace (top level) shows number cards and charts for sent e-invoices (in progress, needing action, cleared this month) and received e-invoices (unmatched, received this month), with shortcuts to the settings, the log, the VAT return and the reports. The **UAE E-Invoice Status** report lists the invoices that must be e-invoiced with their status, attempts and first error. Choose **Not Sent** to find invoices that have no log.
 
+### Collecting customer details
+
+E-invoices need each customer's TRN, TIN, legal registration and address. Customers can enter them on a public form, opened from a personal link in an email.
+
+1. In **UAE Compliance Settings**, choose **Actions > Send Information Requests**. Pick **Customers missing TRN or TIN** or **All customers**. The dialog shows how many customers get an email, and how many are skipped because the primary contact has no email. To ask one customer, open it and choose **Actions > Send Information Request**.
+2. The customer opens the link, checks the details already held, completes the form and uploads a trade licence, a VAT or CT registration certificate and an address proof (PDF, PNG or JPG, 5 MB each). A trade licence is not asked of an individual, and the certificate is asked only when a TRN is entered. The Peppol ID is the TIN: it is the one number that routes the e-invoices.
+3. The answer is **not** applied yet. It is saved as a **UAE Party Information Request** with the status Submitted. Open it, check the values and the documents, and choose **Approve** to update the customer, its primary address and its primary contact (the documents are filed on the customer too), or **Reject** with a reason. The customer name changes only if **Update Customer Name on Approval** is ticked. The bank account number and the Digital Location Number stay on the request: the customer has no field for them.
+4. A link works once and expires after the **Link Validity (Days)** in the settings. A reminder with the same link is sent every **Days Between Reminders**, up to **Maximum Reminders** (0 stops reminders). To send a new link after a rejection or an expiry, send the request again.
+
+The site needs a default outgoing Email Account.
+
 ## 7. When something looks wrong
 
 | You see | Likely cause |

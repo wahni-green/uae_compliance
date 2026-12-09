@@ -92,6 +92,10 @@ A document number can be sent once on the sandbox account tested: ClearTax keeps
 ### Mock
 Provider `Mock` talks to nobody. Extra Configuration `{"behavior": "clear"}` clears documents over successive status checks. Set `behavior` to `reject` to reject documents, or to `timeout` to simulate a timeout on submission. For development and tests only.
 
+## Customer information requests
+
+The settings have a **Customer Information Requests** section: **Link Validity (Days)** (default 30), **Days Between Reminders** (default 7) and **Maximum Reminders** (default 2; 0 stops them). A daily job closes the links that ran out and sends the reminders. The public page is `/party-info`. Its link holds the request ID and a random token kept encrypted, so a reminder can repeat the link; the token is checked on every visit, the link works for one submission, and a wrong or expired link shows one message that does not say why. The submit is rate limited by IP and takes only PDF, PNG and JPG files up to 5 MB, checked by their first bytes. Files are private and attached to the request. Users with the System Manager or Accounts Manager role review the requests. See the user guide for the flow.
+
 ## Schemes and other documents
 - **UAE VAT Adjustment:** bad debt relief and other non-transaction adjustments that appear in the adjustment column of the return.
 - **UAE Capital Asset:** assets of AED 5,000,000 or more whose input VAT is adjusted over 5 years (10 for buildings).

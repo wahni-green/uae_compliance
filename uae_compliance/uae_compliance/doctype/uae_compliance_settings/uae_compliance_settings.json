@@ -65,7 +65,11 @@
   "require_hsn_sac_code",
   "einvoice_scope_section",
   "exclude_intra_vat_group",
-  "intra_group_grace_end"
+  "intra_group_grace_end",
+  "info_request_section",
+  "info_request_validity_days",
+  "info_request_reminder_days",
+  "info_request_max_reminders"
  ],
  "fields": [
   {
@@ -218,6 +222,29 @@
    "label": "Exclude Until",
    "mandatory_depends_on": "exclude_intra_vat_group",
    "permlevel": 1
+  },
+  {
+   "fieldname": "info_request_section",
+   "fieldtype": "Section Break",
+   "label": "Customer Information Requests"
+  },
+  {
+   "fieldname": "info_request_validity_days",
+   "fieldtype": "Int",
+   "label": "Link Validity (Days)",
+   "default": "30"
+  },
+  {
+   "fieldname": "info_request_reminder_days",
+   "fieldtype": "Int",
+   "label": "Days Between Reminders",
+   "default": "7"
+  },
+  {
+   "fieldname": "info_request_max_reminders",
+   "fieldtype": "Int",
+   "label": "Maximum Reminders (0 to Stop)",
+   "default": "2"
   }
  ]
 }
