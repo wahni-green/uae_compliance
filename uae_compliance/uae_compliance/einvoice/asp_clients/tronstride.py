@@ -20,6 +20,7 @@ import frappe
 import requests
 from frappe import _
 from frappe.utils import add_days, cint, nowdate
+from lxml import etree
 
 from uae_compliance.exceptions import (
 	GatewayTimeoutError,
@@ -35,6 +36,7 @@ from uae_compliance.uae_compliance.einvoice.asp_client import (
 )
 from uae_compliance.uae_compliance.einvoice.asp_clients import tronstride_mapping as mapping
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
+from uae_compliance.uae_compliance.einvoice.pint_ae_builder import ROOTS
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
 
 PAGE_SIZE = 200
@@ -151,7 +153,7 @@ class TronstrideASP(ASPClient):
 		"""The received document, or None while Tronstride does not have it ready: it is fetched on a
 		later poll."""
 		try:
-			return self._download(f"/print/orgxml/{entry_id}", {"fileName": INBOUND_FILE})
+			return unwrap_document(self._download(f"/print/orgxml/{entry_id}", {"fileName": INBOUND_FILE}))
 		except ProviderRejectedError:
 			return None
 
@@ -228,3 +230,16 @@ class TronstrideASP(ASPClient):
 				text = ""
 
 			raise ProviderRejectedError(text or f"HTTP {status}")
+
+
+def unwrap_document(content: bytes) -> bytes:
+	"""The invoice or credit note inside the Peppol envelope (`StandardBusinessDocument`) that
+	Tronstride keeps it in. Anything else is returned as it came, for the parser to refuse."""
+	try:
+		root = etree.fromstring(content)
+	except etree.XMLSyntaxError:
+		return content
+
+	documents = {f"{{{ROOTS['Invoice']}}}Invoice", f"{{{ROOTS['CreditNote']}}}CreditNote"}
+	inner = next((child for child in root if child.tag in documents), None)
+	return content if inner is None else etree.tostring(inner, xml_declaration=True, encoding="UTF-8")

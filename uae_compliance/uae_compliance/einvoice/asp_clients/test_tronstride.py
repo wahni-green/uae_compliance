@@ -15,8 +15,13 @@ from uae_compliance.uae_compliance.constants.einvoice import (
 )
 from uae_compliance.uae_compliance.einvoice.asp_client import OutgoingDocument, ProviderConfig
 from uae_compliance.uae_compliance.einvoice.asp_clients import tronstride_mapping as mapping
-from uae_compliance.uae_compliance.einvoice.asp_clients.tronstride import PAGE_SIZE, TronstrideASP
+from uae_compliance.uae_compliance.einvoice.asp_clients.tronstride import (
+	PAGE_SIZE,
+	TronstrideASP,
+	unwrap_document,
+)
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
+from uae_compliance.uae_compliance.einvoice.inbound import parse_document
 from uae_compliance.uae_compliance.einvoice.pint_ae_builder import build_document
 from uae_compliance.uae_compliance.einvoice.registry import get_provider_class
 from uae_compliance.uae_compliance.einvoice.test_pint_ae import EInvoiceTestCase
@@ -339,6 +344,20 @@ class TestTronstride(EInvoiceTestCase):
 		self.assertEqual(documents[0].xml, b"<Invoice/>")
 		self.assertEqual(fake.sent("GET", "/eInvoiceEntry")["params"]["type"], "INBOUND")
 		self.assertEqual(fake.sent("GET", "/print/orgxml/2")["params"], {"fileName": "inbound_receive"})
+
+	def test_a_document_in_a_peppol_envelope_is_unwrapped(self):
+		document = self.document()
+		wrapped = (
+			b'<StandardBusinessDocument xmlns="http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader">'
+			b"<StandardBusinessDocumentHeader/>"
+			+ document.xml.split(b"?>", 1)[1]
+			+ b"</StandardBusinessDocument>"
+		)
+		unwrapped = unwrap_document(wrapped)
+
+		self.assertEqual(parse_document(unwrapped)["number"], document.number)
+		self.assertEqual(unwrap_document(document.xml), document.xml)
+		self.assertEqual(unwrap_document(b"not xml"), b"not xml")
 
 	def test_an_entry_whose_document_is_not_ready_is_left_for_the_next_poll(self):
 		fake = FakeTronstride(
