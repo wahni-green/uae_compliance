@@ -83,6 +83,20 @@ class TestRegistration(FrappeTestCase):
 		self.assertEqual(secret, "whsec_new")
 		self.assertNotIn("POST /webhooks", fake.paths())
 
+	def test_the_secret_is_returned_when_the_test_call_fails(self):
+		fake = FakeOmega(
+			{
+				("GET", "/webhooks"): reply([]),
+				("POST", "/webhooks"): reply({"id": 5, "signingSecret": "whsec_new"}),
+				("POST", "/webhooks/5/test"): reply(status=503, error={"message": "down"}),
+			}
+		)
+		with patch(REQUEST, fake):
+			secret, tested = self.provider.register_webhook(URL)
+
+		self.assertEqual(secret, "whsec_new")
+		self.assertIn("could not be made", tested)
+
 	def test_a_host_omega_has_not_opened_says_so(self):
 		fake = FakeOmega(
 			{

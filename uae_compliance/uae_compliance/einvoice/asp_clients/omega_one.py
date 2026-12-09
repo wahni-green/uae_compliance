@@ -122,8 +122,17 @@ class OmegaOneASP(ASPClient):
 		else:
 			saved = self._request("POST", "/webhooks", json={"name": "UAE Compliance", **webhook})["data"]
 
-		tested = self._request("POST", f"/webhooks/{saved['id']}/test")["data"]
-		return saved["signingSecret"], f"{tested.get('result')}: {tested.get('message') or ''}".strip()
+		return saved["signingSecret"], self._test_webhook(saved["id"])
+
+	def _test_webhook(self, webhook_id: int) -> str:
+		"""Omega One's test call, as text. A test that cannot be made is reported, not raised: the secret
+		was already changed at Omega One, so the caller must still get it to keep it."""
+		try:
+			tested = self._request("POST", f"/webhooks/{webhook_id}/test")["data"]
+		except Exception as e:
+			return _("the test call could not be made ({0})").format(str(e)[:200])
+
+		return f"{tested.get('result')}: {tested.get('message') or ''}".strip()
 
 	# ------------------------------------------------------------------ making documents
 
