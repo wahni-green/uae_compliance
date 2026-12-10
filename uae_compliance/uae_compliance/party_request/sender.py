@@ -71,6 +71,34 @@ class RequestSender:
 		)
 		request.db_set("last_sent_on", now_datetime())
 
+	def mail_with_template(
+		self,
+		request,
+		token: str,
+		email_template: str,
+		subject: str | None = None,
+		sender: str | None = None,
+		cc: list[str] | None = None,
+	) -> None:
+		"""Like mail(), but renders a user-chosen Email Template instead of the fixed file template."""
+		template = frappe.get_doc("Email Template", email_template)
+		context = {
+			"customer_name": frappe.db.get_value("Customer", request.customer, "customer_name"),
+			"link": form_link(request.name, token),
+			"expires_on": frappe.utils.format_datetime(request.expires_on),
+		}
+		rendered = template.get_formatted_email(context)
+		frappe.sendmail(
+			recipients=split_emails(request.recipient_email),
+			cc=cc,
+			sender=sender,
+			subject=subject or rendered["subject"],
+			message=rendered["message"],
+			reference_doctype=DOCTYPE,
+			reference_name=request.name,
+		)
+		request.db_set("last_sent_on", now_datetime())
+
 
 @frappe.whitelist()
 def get_bulk_counts(scope: str) -> dict:

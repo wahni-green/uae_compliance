@@ -1,0 +1,163 @@
+{
+ "actions": [],
+ "autoname": "UAE-BIR-.#####",
+ "creation": "2026-12-10 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sec_filters",
+  "territory",
+  "cb_filters",
+  "customer_group",
+  "sec_customers",
+  "customers",
+  "sec_mail",
+  "email_template",
+  "cb_mail",
+  "subject",
+  "sender",
+  "cc",
+  "sec_status",
+  "status",
+  "cb_status",
+  "total_sent",
+  "total_failed"
+ ],
+ "fields": [
+  {
+   "fieldname": "sec_filters",
+   "label": "Filters",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "territory",
+   "label": "Territory",
+   "fieldtype": "Link",
+   "options": "Territory",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cb_filters",
+   "label": "",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "customer_group",
+   "label": "Customer Group",
+   "fieldtype": "Link",
+   "options": "Customer Group"
+  },
+  {
+   "fieldname": "sec_customers",
+   "label": "Recipients",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "customers",
+   "label": "Customers",
+   "fieldtype": "Table",
+   "options": "UAE Bulk Information Request Customer"
+  },
+  {
+   "fieldname": "sec_mail",
+   "label": "Mail",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "email_template",
+   "label": "Email Template",
+   "fieldtype": "Link",
+   "options": "Email Template",
+   "reqd": 1
+  },
+  {
+   "fieldname": "cb_mail",
+   "label": "",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "subject",
+   "label": "Subject",
+   "fieldtype": "Data",
+   "fetch_from": "email_template.subject"
+  },
+  {
+   "fieldname": "sender",
+   "label": "From Address",
+   "fieldtype": "Link",
+   "options": "Email Account"
+  },
+  {
+   "fieldname": "cc",
+   "label": "Cc",
+   "fieldtype": "Data",
+   "description": "One or more addresses, separated by a semicolon, copied on every email this campaign sends."
+  },
+  {
+   "fieldname": "sec_status",
+   "label": "Status",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "status",
+   "label": "Status",
+   "fieldtype": "Select",
+   "options": "Draft\nFetched\nSending\nCompleted",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cb_status",
+   "label": "",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_sent",
+   "label": "Total Sent",
+   "fieldtype": "Int",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "total_failed",
+   "label": "Total Failed",
+   "fieldtype": "Int",
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-10 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "UAE Compliance",
+ "name": "UAE Bulk Information Request",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

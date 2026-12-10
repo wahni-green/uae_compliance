@@ -17,6 +17,7 @@ from uae_compliance.uae_compliance.party_request.sender import (
 	RequestSender,
 	eligible_customers,
 )
+from uae_compliance.uae_compliance.party_request.submission import split_emails
 
 FORM = {
 	"customer_type": "Company",
@@ -123,6 +124,15 @@ class TestPartyRequest(FrappeTestCase):
 		frappe.db.rollback()
 		frappe.clear_cache()
 		frappe.db.delete(DOCTYPE)
+
+	def test_split_emails_handles_newlines_and_dedupes(self):
+		self.assertEqual(split_emails("a@example.com\na@example.com; b@example.com,c@example.com"), [
+			"a@example.com",
+			"b@example.com",
+			"c@example.com",
+		])
+		self.assertEqual(split_emails(None), [])
+		self.assertEqual(split_emails(""), [])
 
 	def test_token_must_match_and_be_open(self):
 		request, token = make_request(self.customer)

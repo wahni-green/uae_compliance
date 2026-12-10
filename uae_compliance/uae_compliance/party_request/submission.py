@@ -50,8 +50,10 @@ REQUIRED_FIELDS = {
 
 
 def split_emails(value: str | None) -> list[str]:
-	"""The form takes several emails separated by a semicolon."""
-	return [email.strip() for email in re.split(r"[;,]", value or "") if email.strip()]
+	"""The form takes several emails separated by a semicolon; zen_it's Email Details are newline
+	separated and sometimes repeat the same address, so this also dedupes."""
+	emails = (email.strip() for email in re.split(r"[;,\n]", value or ""))
+	return list(dict.fromkeys(email for email in emails if email))
 
 
 class SubmissionValidator:
