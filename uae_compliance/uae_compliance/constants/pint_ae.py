@@ -7,9 +7,10 @@ PROFILE_ID = "urn:peppol:bis:billing"
 
 # Participant identifier scheme for the UAE: the 10 digit TIN.
 ENDPOINT_SCHEME = "0235"
-# Predefined endpoints for a buyer that is not on the network yet, and for exports.
+# Predefined endpoints for a buyer that is not on the network yet, for exports and for deemed supplies.
 ENDPOINT_BUYER_NOT_ON_NETWORK = "9900000098"
 ENDPOINT_EXPORT = "9900000099"
+ENDPOINT_DEEMED_SUPPLY = "9900000097"
 
 INVOICE_TYPE_CODE = "380"
 CREDIT_NOTE_TYPE_CODE = "381"

@@ -202,6 +202,15 @@ class TestBuilder(EInvoiceTestCase):
 		xml, _bytes, _summary = self.build(self.invoice())
 		self.assertEqual(_text(xml, "cac:AccountingCustomerParty/cac:Party/cbc:EndpointID"), "9900000098")
 
+	def test_a_deemed_supply_to_a_buyer_without_a_tin_uses_the_deemed_supply_endpoint(self):
+		frappe.db.set_value("Customer", "_Test UAE Customer", "uae_tin", "")
+		xml, _bytes, _summary = self.build(self.invoice(uae_is_deemed_supply=1))
+		self.assertEqual(_text(xml, "cac:AccountingCustomerParty/cac:Party/cbc:EndpointID"), "9900000097")
+
+	def test_a_deemed_supply_to_a_buyer_with_a_tin_keeps_its_tin(self):
+		xml, _bytes, _summary = self.build(self.invoice(uae_is_deemed_supply=1))
+		self.assertEqual(_text(xml, "cac:AccountingCustomerParty/cac:Party/cbc:EndpointID"), "1987654321")
+
 	def test_supply_date_becomes_the_vat_point_date_only_when_earlier(self):
 		later = self.invoice(uae_supply_date=frappe.utils.add_days(self.date, -3))
 		xml, _bytes, _summary = self.build(later)

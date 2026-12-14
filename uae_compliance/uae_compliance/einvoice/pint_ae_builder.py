@@ -22,6 +22,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 	CUSTOMIZATION_ID,
 	EMIRATE_SUBDIVISIONS,
 	ENDPOINT_BUYER_NOT_ON_NETWORK,
+	ENDPOINT_DEEMED_SUPPLY,
 	ENDPOINT_EXPORT,
 	ENDPOINT_SCHEME,
 	FLAG_AGENT_BILLING,
@@ -632,10 +633,7 @@ class PintAEBuilder:
 			as_dict=True,
 		)
 		address = self._address(doc.get("customer_address"))
-		# A buyer that is not on the network yet, or abroad, uses a predefined endpoint.
-		endpoint = customer.uae_tin or (
-			ENDPOINT_EXPORT if address.get("country") not in (None, "AE") else ENDPOINT_BUYER_NOT_ON_NETWORK
-		)
+		endpoint = customer.uae_tin or self._predefined_buyer_endpoint(address)
 		buyer = {
 			"endpoint": endpoint,
 			"name": customer.customer_name,
@@ -648,6 +646,17 @@ class PintAEBuilder:
 			"address": address,
 		}
 		return seller, buyer
+
+	def _predefined_buyer_endpoint(self, address: dict) -> str:
+		"""A buyer without a TIN has no Peppol ID of its own: one abroad is an export, a deemed supply has
+		no buyer to deliver to, and any other is not on the network yet."""
+		if address.get("country") not in (None, "AE"):
+			return ENDPOINT_EXPORT
+
+		if self._is_deemed_supply:
+			return ENDPOINT_DEEMED_SUPPLY
+
+		return ENDPOINT_BUYER_NOT_ON_NETWORK
 
 	def _parties(self, root):
 		seller, buyer = self._collect_parties()

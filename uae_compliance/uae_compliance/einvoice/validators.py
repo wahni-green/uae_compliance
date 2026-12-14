@@ -18,6 +18,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 	CUSTOMIZATION_ID,
 	EMIRATE_SUBDIVISIONS,
 	ENDPOINT_BUYER_NOT_ON_NETWORK,
+	ENDPOINT_DEEMED_SUPPLY,
 	ENDPOINT_EXPORT,
 	GTIN_SCHEME,
 	INVOICE_TYPE_CODE,
@@ -112,7 +113,7 @@ def _check_header(xml, is_credit_note: bool) -> list[str]:
 	return errors
 
 
-PREDEFINED_BUYER_ENDPOINTS = (ENDPOINT_BUYER_NOT_ON_NETWORK, ENDPOINT_EXPORT, "9900000097")
+PREDEFINED_BUYER_ENDPOINTS = (ENDPOINT_BUYER_NOT_ON_NETWORK, ENDPOINT_EXPORT, ENDPOINT_DEEMED_SUPPLY)
 
 
 def _check_parties(xml) -> list[str]:
