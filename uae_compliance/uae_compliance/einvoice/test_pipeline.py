@@ -61,6 +61,14 @@ class TestScope(PipelineTestCase):
 		self.assertIsNone(self.log_of(doc))
 		enqueue.assert_not_called()
 
+	def test_a_b2b_category_overrides_the_individual_customer_type(self):
+		self.addCleanup(frappe.db.set_value, "Customer", "_Test UAE Customer", "uae_buyer_category", "")
+		frappe.db.set_value("Customer", "_Test UAE Customer", "customer_type", "Individual")
+		frappe.db.set_value("Customer", "_Test UAE Customer", "uae_buyer_category", "B2B")
+		doc, enqueue = self.submit()
+
+		self.assertEqual(doc.uae_einvoice_applicable, 1)
+
 	def test_a_b2c_buyer_is_out_of_scope_and_the_invoice_says_why(self):
 		# Tests share one database until the class ends, so the category is put back after this one.
 		self.addCleanup(frappe.db.set_value, "Customer", "_Test UAE Customer", "uae_buyer_category", "")
