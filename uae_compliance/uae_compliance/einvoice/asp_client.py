@@ -93,6 +93,11 @@ class ASPClient(ABC):
 		"""Raise if the configured credentials do not work."""
 		return None
 
+	def check_registration(self) -> list[str]:
+		"""Problems between what the provider has registered for the credentials and the company's own
+		details, for the settings page to warn about. Not every provider can tell."""
+		return []
+
 	def register_webhook(self, url: str) -> tuple[str, str]:
 		"""Have the provider call `url` when a document changes. Returns the secret its calls are signed
 		with, and the result of the provider's own test call. Not every provider has webhooks."""

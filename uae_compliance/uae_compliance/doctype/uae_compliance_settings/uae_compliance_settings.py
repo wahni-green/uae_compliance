@@ -133,3 +133,22 @@ class UAEComplianceSettings(Document):
 
 	def on_update(self):
 		frappe.clear_document_cache(self.doctype, self.name)
+		self.warn_about_registration()
+
+	def warn_about_registration(self):
+		"""Ask each enabled provider whether its registered details are the company's. A warning only: a
+		provider that cannot be reached must not stop the settings from being saved."""
+		from uae_compliance.uae_compliance.einvoice.registry import get_client
+
+		for row in self.companies:
+			if not row.enabled or frappe.flags.in_test or frappe.flags.in_install:
+				continue
+
+			try:
+				problems = get_client(row.company).check_registration()
+			except Exception:
+				frappe.log_error(title=f"E-invoice registration check failed: {row.company}")
+				continue
+
+			for problem in problems:
+				frappe.msgprint(problem, title=_("Check {0} Settings").format(row.provider), indicator="orange")

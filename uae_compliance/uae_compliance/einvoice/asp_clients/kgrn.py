@@ -94,11 +94,43 @@ class KgrnASP(ASPClient):
 		)
 
 	def validate_credentials(self) -> None:
+		self._whoami()
+
+	def check_registration(self) -> list[str]:
+		"""KGRN takes the seller from the token and refuses an invoice whose seller address is not the
+		registered Peppol ID (AE-SELLER-EAS), so the company's TIN has to be that ID."""
+		try:
+			who = self._whoami()
+		except ServiceProviderError as e:
+			return [str(e)]
+
+		entity = who.get("entity") or {}
+		company = frappe.db.get_value("Company", self.config.company, ["uae_tin", "uae_trn"], as_dict=True)
+		problems = []
+		registered = (entity.get("peppolSenderId") or "").partition(":")[2]
+		if registered and registered != (company.uae_tin or ""):
+			problems.append(
+				_("KGRN has {0} registered as the Peppol ID, but the TIN of {1} is {2}. KGRN refuses invoices from a different seller address.").format(
+					entity["peppolSenderId"], self.config.company, company.uae_tin or _("empty")
+				)
+			)
+		if entity.get("trn") and entity["trn"] != (company.uae_trn or ""):
+			problems.append(
+				_("KGRN has the TRN {0} for this token, but the TRN of {1} is {2}.").format(
+					entity["trn"], self.config.company, company.uae_trn or _("empty")
+				)
+			)
+		return problems
+
+	def _whoami(self) -> dict:
 		"""Ask whom the token belongs to. This creates no invoice."""
 		response = self._get(WHOAMI_PATH)
-		self._refused_token(response, self._body(response))
+		body = self._body(response)
+		self._refused_token(response, body)
 		if response.status_code >= 400:
 			raise ServiceProviderError(_("KGRN answered with HTTP {0}").format(response.status_code))
+
+		return body
 
 	# ------------------------------------------------------------------ answers
 

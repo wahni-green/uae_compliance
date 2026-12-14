@@ -428,3 +428,22 @@ class TestCredentials(KgrnTestCase):
 	def test_a_lost_connection_fails(self):
 		with patch(self.GET, side_effect=requests.Timeout()), self.assertRaises(GatewayTimeoutError):
 			self.provider.validate_credentials()
+
+	def registration(self, peppol="0235:1234567890", trn="100123456789003"):
+		answer = reply(200, entity={"peppolSenderId": peppol, "trn": trn})
+		with patch(self.GET, return_value=answer):
+			return self.provider.check_registration()
+
+	def test_a_registration_that_is_the_companys_has_no_problems(self):
+		self.assertEqual(self.registration(), [])
+
+	def test_a_different_peppol_id_or_trn_is_a_problem(self):
+		problems = self.registration(peppol="0235:1000497394", trn="100010670600001")
+
+		self.assertEqual(len(problems), 2)
+		self.assertIn("0235:1000497394", problems[0])
+		self.assertIn("100010670600001", problems[1])
+
+	def test_a_refused_token_is_a_problem_and_not_an_error(self):
+		with patch(self.GET, return_value=reply(401, errorCode="UNAUTHORIZED_ACCESS")):
+			self.assertEqual(self.provider.check_registration(), ["KGRN refused the API token"])
