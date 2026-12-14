@@ -8,9 +8,11 @@ document itself, and sends it to its Peppol Access Point. Its answer to a send i
   Extra Configuration takes `timeout` in seconds (default 60).
 - Our invoice number is KGRN's `ReferenceNumber`, its idempotency key: a send repeated after a lost
   answer updates the same invoice instead of making another.
-- Built from the documents alone; not yet run against KGRN's UAT. KGRN documents no call to read a
-  status, to check a token or to list received invoices, so `get_status` keeps a document as it was
-  sent, `validate_credentials` checks nothing and `fetch_inbound` returns nothing (see Phase 11)."""
+- KGRN reads an invoice by its number and year, not by its `recordId`, so the provider reference we
+  keep is `<number>|<year>`. The `recordId` stays in the stored response.
+- Built from the documents alone; not yet run against KGRN's UAT. `validate_credentials` calls KGRN's
+  whoami and `get_status` reads KGRN's JSON invoice report. KGRN has no call to list received
+  invoices (they arrive by webhook), so `fetch_inbound` returns nothing."""
 
 import frappe
 import requests
@@ -22,7 +24,11 @@ from uae_compliance.exceptions import (
 	ServiceProviderError,
 	ServiceProviderLimitExceededError,
 )
-from uae_compliance.uae_compliance.constants.einvoice import STATUS_CLEARED, STATUS_SUBMITTED
+from uae_compliance.uae_compliance.constants.einvoice import (
+	STATUS_CLEARED,
+	STATUS_REJECTED,
+	STATUS_SUBMITTED,
+)
 from uae_compliance.uae_compliance.einvoice.asp_client import (
 	ASPClient,
 	OutgoingDocument,
@@ -34,8 +40,19 @@ from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedEr
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
 
 SEND_PATH = "/api/v2/external/outbound/invoice"
-# What the Access Point answers when it accepted a document and had no one to deliver it to.
+WHOAMI_PATH = "/api/v1/external/outbound/whoami"
+REPORT_PATH = "/api/v2/external/process/reports/UAE_JSON_Standard_Report"
+REFERENCE_SEPARATOR = "|"
+# What the Access Point answers when it accepted a document and had no one to deliver it to: a deemed
+# supply, whose buyer has no Access Point. KGRN reports it to the FTA and counts it as a success.
 PEPPOL_BYPASSED = "BYPASSED"
+# The `Status` of the invoice report, and the status each one is for us.
+REPORT_STATUS = {
+	"SUCCESS": STATUS_CLEARED,
+	PEPPOL_BYPASSED: STATUS_CLEARED,
+	"ERROR": STATUS_REJECTED,
+	"DRAFT": STATUS_SUBMITTED,
+}
 
 # The error codes of a result that we treat specially. Any other code, or a result that is not a
 # success, is a refusal of the invoice (VALIDATION_FAILED, PEPPOL_REJECTED, MAPPING_FAILED, ...).
@@ -53,13 +70,35 @@ class KgrnASP(ASPClient):
 
 	def submit(self, document: OutgoingDocument, idempotency_key: str) -> SubmitResult:
 		body = self._post(mapping.invoice_payload(document.model))
-		return self._outcome(self._result(body), body, document.number)
+		return self._outcome(self._result(body), body, document)
 
 	def get_status(self, provider_reference: str) -> StatusResult:
-		"""KGRN documents no call to read a status, so what was sent stays as it is."""
+		"""Read the invoice report. A report that cannot be had yet (no such invoice, or an unexpected
+		status) raises a transient error, so the invoice is asked about again at the next poll."""
+		number, _separator, year = provider_reference.rpartition(REFERENCE_SEPARATOR)
+		response = self._get(REPORT_PATH, {"referencenumber": number, "financialyear": year})
+		body = self._body(response)
+		self._refused_token(response, body)
+		if response.status_code >= 400:
+			raise ServiceProviderError(
+				_("KGRN could not report on {0}: {1}").format(number, body.get("msg") or response.status_code)
+			)
+
+		invoice = body.get("Invoice") or {}
+		status = REPORT_STATUS.get(invoice.get("Status"))
+		if not status:
+			raise ServiceProviderError(_("KGRN reported an unknown status: {0}").format(invoice.get("Status")))
+
 		return StatusResult(
-			status=STATUS_SUBMITTED, detail=_("KGRN has no status call; the status is as it was sent")
+			status=status, detail=invoice.get("ErrorMessage") or "", raw_response=frappe.as_json(body)
 		)
+
+	def validate_credentials(self) -> None:
+		"""Ask whom the token belongs to. This creates no invoice."""
+		response = self._get(WHOAMI_PATH)
+		self._refused_token(response, self._body(response))
+		if response.status_code >= 400:
+			raise ServiceProviderError(_("KGRN answered with HTTP {0}").format(response.status_code))
 
 	# ------------------------------------------------------------------ answers
 
@@ -70,9 +109,10 @@ class KgrnASP(ASPClient):
 		results = body.get("results")
 		return results[0] if results else body
 
-	def _outcome(self, result: dict, body: dict, number: str) -> SubmitResult:
+	def _outcome(self, result: dict, body: dict, document: OutgoingDocument) -> SubmitResult:
 		code = result.get("errorCode")
-		reference = result.get("recordId") or number
+		year = str(document.model["issue_date"])[:4]
+		reference = f"{document.number}{REFERENCE_SEPARATOR}{year}"
 		raw = frappe.as_json(body)
 		if code == ALREADY_SENT:
 			# Cleared at KGRN already: a retry after an answer we never saw.
@@ -102,13 +142,12 @@ class KgrnASP(ASPClient):
 	def _accepted(result: dict, reference: str, raw: str) -> SubmitResult:
 		peppol = result.get("peppol") or {}
 		message = result.get("message") or ""
-		# A bypassed document was accepted, but KGRN stores it as rejected (open at KGRN): not a failure
-		# of ours, and nothing is delivered, so it is not cleared either.
+		# A bypassed document is taken and reported, with nothing to deliver: KGRN treats it as a success.
 		if peppol.get("status") == PEPPOL_BYPASSED:
 			return SubmitResult(
 				provider_reference=reference,
-				status=STATUS_SUBMITTED,
-				detail=_("Accepted by the Access Point with nothing to deliver ({0})").format(message),
+				status=STATUS_CLEARED,
+				detail=_("Reported, with nothing to deliver ({0})").format(message),
 				raw_response=raw,
 			)
 
@@ -126,19 +165,30 @@ class KgrnASP(ASPClient):
 	def timeout(self) -> int:
 		return cint(self.config.extra.get("timeout")) or 60
 
+	def _headers(self) -> dict:
+		return {"Authorization": f"Bearer {self.config.client_secret}"}
+
 	def _post(self, payload: dict) -> dict:
 		"""The parsed body of a send. Timeouts, throttling and server errors are transient, so they raise
 		errors the pipeline retries. Other refusals are in the body, for `_outcome`."""
-		url = f"{self.config.endpoint_url.rstrip('/')}{SEND_PATH}"
-		headers = {"Authorization": f"Bearer {self.config.client_secret}"}
+		return self._body(self._call(requests.post, SEND_PATH, json=payload))
+
+	def _get(self, path: str, params: dict | None = None):
+		return self._call(requests.get, path, params=params)
+
+	def _call(self, method, path: str, **kwargs):
+		url = f"{self.config.endpoint_url.rstrip('/')}{path}"
 		try:
-			response = requests.post(url, json=payload, headers=headers, timeout=self.timeout)
+			return method(url, headers=self._headers(), timeout=self.timeout, **kwargs)
 		except requests.Timeout as e:
 			raise GatewayTimeoutError(_("KGRN did not answer in time")) from e
 		except requests.ConnectionError as e:
 			raise ServiceProviderError(_("Could not reach KGRN: {0}").format(str(e)[:200])) from e
 
-		return self._body(response)
+	@staticmethod
+	def _refused_token(response, body: dict) -> None:
+		if response.status_code in (401, 403) or body.get("errorCode") in TOKEN_ERRORS:
+			raise ServiceProviderError(_("KGRN refused the API token"))
 
 	@staticmethod
 	def _body(response) -> dict:

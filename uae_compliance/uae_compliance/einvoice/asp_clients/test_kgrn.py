@@ -10,7 +10,11 @@ from uae_compliance.exceptions import (
 	ServiceProviderError,
 	ServiceProviderLimitExceededError,
 )
-from uae_compliance.uae_compliance.constants.einvoice import STATUS_CLEARED, STATUS_SUBMITTED
+from uae_compliance.uae_compliance.constants.einvoice import (
+	STATUS_CLEARED,
+	STATUS_REJECTED,
+	STATUS_SUBMITTED,
+)
 from uae_compliance.uae_compliance.einvoice.asp_client import OutgoingDocument, ProviderConfig
 from uae_compliance.uae_compliance.einvoice.asp_clients import kgrn_mapping as mapping
 from uae_compliance.uae_compliance.einvoice.asp_clients.kgrn import KgrnASP
@@ -226,11 +230,15 @@ class TestSubmit(KgrnTestCase):
 		with patch(POST, return_value=answer) as post:
 			return self.provider.submit(document, "key-1"), post, document
 
+	@staticmethod
+	def reference(document):
+		return f"{document.number}|{str(document.model['issue_date'])[:4]}"
+
 	def test_a_cleared_invoice_is_cleared(self):
 		result, post, document = self.submit(sent())
 
 		self.assertEqual(result.status, STATUS_CLEARED)
-		self.assertEqual(result.provider_reference, "rec-1")
+		self.assertEqual(result.provider_reference, self.reference(document))
 		self.assertIn("rec-1", result.raw_response)
 
 		args, kwargs = post.call_args
@@ -249,25 +257,25 @@ class TestSubmit(KgrnTestCase):
 		self.assertEqual(result.detail, "Sent")
 
 	def test_a_queued_document_is_submitted_not_failed(self):
-		result, _post, _document = self.submit(
+		result, _post, document = self.submit(
 			refused(errorCode="PEPPOL_QUEUED", recordId="rec-2", message="Queued")
 		)
 
 		self.assertEqual(result.status, STATUS_SUBMITTED)
-		self.assertEqual(result.provider_reference, "rec-2")
+		self.assertEqual(result.provider_reference, self.reference(document))
 
 	def test_a_document_already_sent_is_cleared(self):
-		result, _post, _document = self.submit(refused(errorCode="ALREADY_SUBMITTED", recordId="rec-3"))
+		result, _post, document = self.submit(refused(errorCode="ALREADY_SUBMITTED", recordId="rec-3"))
 
 		self.assertEqual(result.status, STATUS_CLEARED)
-		self.assertEqual(result.provider_reference, "rec-3")
+		self.assertEqual(result.provider_reference, self.reference(document))
 
-	def test_a_bypassed_document_is_neither_cleared_nor_rejected(self):
+	def test_a_bypassed_document_is_cleared(self):
 		result, _post, _document = self.submit(
 			sent(status="rejected", peppol={"status": "BYPASSED"}, message="Outbound process completed")
 		)
 
-		self.assertEqual(result.status, STATUS_SUBMITTED)
+		self.assertEqual(result.status, STATUS_CLEARED)
 		self.assertIn("nothing to deliver", result.detail)
 
 	def test_a_rule_failure_is_a_refusal_with_the_rules_and_the_advice(self):
@@ -344,10 +352,73 @@ class TestSubmit(KgrnTestCase):
 		self.assertEqual(post.call_args.kwargs["timeout"], 15)
 
 
-class TestWhatKgrnCannotDo(KgrnTestCase):
-	def test_a_status_stays_as_it_was_sent(self):
-		self.assertEqual(self.provider.get_status("rec-1").status, STATUS_SUBMITTED)
+class TestStatus(KgrnTestCase):
+	GET = "uae_compliance.uae_compliance.einvoice.asp_clients.kgrn.requests.get"
 
+	def status(self, answer):
+		with patch(self.GET, return_value=answer) as get:
+			return self.provider.get_status("ACC/SINV-1|2026"), get
+
+	def test_the_report_is_asked_for_by_number_and_year(self):
+		_result, get = self.status(reply(200, Invoice={"Status": "SUCCESS"}))
+
+		self.assertEqual(
+			get.call_args.args[0],
+			"https://uat.kgrn.example/api/v2/external/process/reports/UAE_JSON_Standard_Report",
+		)
+		self.assertEqual(
+			get.call_args.kwargs["params"], {"referencenumber": "ACC/SINV-1", "financialyear": "2026"}
+		)
+
+	def test_a_success_and_a_bypass_are_cleared(self):
+		for status in ("SUCCESS", "BYPASSED"):
+			result, _get = self.status(reply(200, Invoice={"Status": status}))
+			self.assertEqual(result.status, STATUS_CLEARED)
+
+	def test_an_error_is_rejected_with_its_message(self):
+		result, _get = self.status(
+			reply(200, Invoice={"Status": "ERROR", "ErrorFrom": "ACCESS_POINT", "ErrorMessage": "No receiver"})
+		)
+
+		self.assertEqual(result.status, STATUS_REJECTED)
+		self.assertEqual(result.detail, "No receiver")
+
+	def test_a_draft_stays_submitted(self):
+		result, _get = self.status(reply(200, Invoice={"Status": "DRAFT"}))
+
+		self.assertEqual(result.status, STATUS_SUBMITTED)
+
+	def test_a_report_that_cannot_be_had_is_transient(self):
+		for answer in (
+			reply(400, errorCode="BAD_REQUEST", msg="No Requests Exists"),
+			reply(401, errorCode="UNAUTHORIZED_ACCESS"),
+			reply(200, Invoice={"Status": "NEW"}),
+			reply(500, errorCode="SERVER_ERROR"),
+		):
+			with self.assertRaises(ServiceProviderError):
+				self.status(answer)
+
+
+class TestWhatKgrnCannotDo(KgrnTestCase):
 	def test_no_inbound_documents_are_fetched(self):
 		self.assertEqual(self.provider.fetch_inbound(), [])
-		self.assertIsNone(self.provider.validate_credentials())
+
+
+class TestCredentials(KgrnTestCase):
+	GET = "uae_compliance.uae_compliance.einvoice.asp_clients.kgrn.requests.get"
+
+	def test_a_token_that_is_known_passes(self):
+		with patch(self.GET, return_value=reply(200, entity={"name": "X"})) as get:
+			self.provider.validate_credentials()
+
+		self.assertEqual(get.call_args.args[0], "https://uat.kgrn.example/api/v1/external/outbound/whoami")
+		self.assertEqual(get.call_args.kwargs["headers"], {"Authorization": "Bearer kgrn_out_token"})
+
+	def test_a_refused_token_fails(self):
+		for answer in (reply(401, error="no"), reply(403, errorCode="TOKEN_EXPIRED")):
+			with patch(self.GET, return_value=answer), self.assertRaises(ServiceProviderError):
+				self.provider.validate_credentials()
+
+	def test_a_lost_connection_fails(self):
+		with patch(self.GET, side_effect=requests.Timeout()), self.assertRaises(GatewayTimeoutError):
+			self.provider.validate_credentials()
