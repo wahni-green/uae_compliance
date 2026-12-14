@@ -31,6 +31,10 @@ GTIN_SCHEME = "0160"
 HS_LIST = "HS"
 SAC_SCHEME = "SAC"
 MARGIN_SCHEME_NOTE = "Margin scheme goods"
+# KGRN takes an invoice without payment means (a deemed supply) as a credit transfer and then asks for an
+# account number, so such an invoice says "instrument not defined", which needs none. A credit note has
+# no payment means and KGRN accepts it empty.
+PAYMENT_MEANS_NOT_DEFINED = "1"
 
 
 def invoice_payload(model: dict) -> dict:
@@ -54,7 +58,7 @@ class PayloadBuilder:
 			"BillingReference": self._billing_reference(),
 			"AccountingSupplierParty": self._seller(),
 			"AccountingCustomerParty": self._buyer(),
-			"PaymentMeans": {"PaymentMeansCode": self.model.get("payment_means_code") or ""},
+			"PaymentMeans": {"PaymentMeansCode": self._payment_means_code()},
 			"LegalMonetaryTotal": self._totals(),
 			"InvoiceLine": [self._line(line) for line in self.model["lines"]],
 		}
@@ -62,6 +66,12 @@ class PayloadBuilder:
 			payload["Delivery"] = self._delivery(self.model["delivery"])
 
 		return payload
+
+	def _payment_means_code(self) -> str:
+		if self.credit:
+			return ""
+
+		return self.model.get("payment_means_code") or PAYMENT_MEANS_NOT_DEFINED
 
 	# ------------------------------------------------------------------ header
 

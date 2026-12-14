@@ -165,6 +165,12 @@ class TestPayload(KgrnTestCase):
 		self.assertEqual(scheme["TaxScheme"]["BuyerEmiratesID"], "784-1")
 		self.assertEqual(scheme["TaxScheme"]["BuyerAuthorityName"], "")
 
+	def test_a_deemed_supply_says_the_payment_instrument_is_not_defined(self):
+		model = self.document().model
+		model["payment_means_code"] = None
+
+		self.assertEqual(mapping.invoice_payload(model)["PaymentMeans"]["PaymentMeansCode"], "1")
+
 	def test_a_credit_note_refers_to_its_invoice_and_has_no_due_date_or_payment_means(self):
 		original, credit = self.credit_note()
 		payload = mapping.invoice_payload(self.document(credit).model)
