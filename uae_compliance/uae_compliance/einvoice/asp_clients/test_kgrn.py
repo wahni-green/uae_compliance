@@ -270,6 +270,20 @@ class TestSubmit(KgrnTestCase):
 		self.assertEqual(result.status, STATUS_SUBMITTED)
 		self.assertEqual(result.provider_reference, self.reference(document))
 
+	def test_a_gateway_refusing_the_credentials_is_not_a_refused_invoice(self):
+		for status in (401, 403):
+			with self.subTest(status=status), self.assertRaises(ServiceProviderError) as raised:
+				self.submit(reply(status, message="Unauthorized"))
+
+			self.assertNotIsInstance(raised.exception, ProviderRejectedError)
+
+	def test_an_answer_that_is_not_an_object_is_a_provider_error(self):
+		for body in ([], None, "ok"):
+			response = reply(200)
+			response.json.return_value = body
+			with self.subTest(body=body), self.assertRaises(ServiceProviderError):
+				self.submit(response)
+
 	def test_a_document_already_sent_waits_for_its_status(self):
 		result, _post, document = self.submit(refused(errorCode="ALREADY_SUBMITTED", recordId="rec-3"))
 

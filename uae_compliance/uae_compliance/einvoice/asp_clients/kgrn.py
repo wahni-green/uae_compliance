@@ -109,13 +109,13 @@ class KgrnASP(ASPClient):
 		company = frappe.db.get_value("Company", self.config.company, ["uae_tin", "uae_trn"], as_dict=True)
 		problems = []
 		registered = (entity.get("peppolSenderId") or "").partition(":")[2]
-		if registered and registered != (company.uae_tin or ""):
+		if registered and _digits(registered) != _digits(company.uae_tin):
 			problems.append(
 				_("KGRN has {0} registered as the Peppol ID, but the TIN of {1} is {2}. KGRN refuses invoices from a different seller address.").format(
 					entity["peppolSenderId"], self.config.company, company.uae_tin or _("empty")
 				)
 			)
-		if entity.get("trn") and entity["trn"] != (company.uae_trn or ""):
+		if entity.get("trn") and _digits(entity["trn"]) != _digits(company.uae_trn):
 			problems.append(
 				_("KGRN has the TRN {0} for this token, but the TRN of {1} is {2}.").format(
 					entity["trn"], self.config.company, company.uae_trn or _("empty")
@@ -205,7 +205,11 @@ class KgrnASP(ASPClient):
 	def _post(self, payload: dict) -> dict:
 		"""The parsed body of a send. Timeouts, throttling and server errors are transient, so they raise
 		errors the pipeline retries. Other refusals are in the body, for `_outcome`."""
-		return self._body(self._call(requests.post, SEND_PATH, json=payload))
+		response = self._call(requests.post, SEND_PATH, json=payload)
+		body = self._body(response)
+		# A refusal of the credentials from a gateway has no result in it: it is not a refused invoice.
+		self._refused_token(response, body)
+		return body
 
 	def _get(self, path: str, params: dict | None = None, timeout: int | None = None):
 		return self._call(requests.get, path, params=params, timeout=timeout or self.timeout)
@@ -237,6 +241,9 @@ class KgrnASP(ASPClient):
 				_("KGRN answered with something that is not JSON (HTTP {0})").format(status)
 			) from e
 
+		if not isinstance(body, dict):
+			raise ServiceProviderError(_("KGRN answered with something unexpected (HTTP {0})").format(status))
+
 		# A 503 with AUTH_CHECK_FAILED is KGRN's token store being down: `_outcome` retries it.
 		if status >= 500 and body.get("errorCode") != "AUTH_CHECK_FAILED":
 			raise ServiceProviderError(_("KGRN failed with HTTP {0}").format(status))
@@ -246,3 +253,8 @@ class KgrnASP(ASPClient):
 			)
 
 		return body
+
+
+def _digits(value: str | None) -> str:
+	"""A TIN or TRN without the spaces or dashes it may be written with."""
+	return "".join(c for c in (value or "") if c.isalnum())
