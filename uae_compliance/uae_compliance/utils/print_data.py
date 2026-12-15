@@ -68,16 +68,20 @@ def get_value_before_credit_note(doc, issued_before=None) -> float:
 	if not original:
 		return 0.0
 
-	filters = {
-		"return_against": original,
-		"docstatus": 1,
-		"name": ["!=", doc.get("name")],
-	}
-	earlier = frappe.db.get_all(
-		"Sales Invoice",
-		filters=filters,
-		fields=["sum(base_net_total) as total", "posting_date", "posting_time", "creation", "name"],
-		group_by="name",
+	invoice = frappe.qb.DocType("Sales Invoice")
+	earlier = (
+		frappe.qb.from_(invoice)
+		.select(
+			invoice.base_net_total.as_("total"),
+			invoice.posting_date,
+			invoice.posting_time,
+			invoice.creation,
+			invoice.name,
+		)
+		.where(invoice.return_against == original)
+		.where(invoice.docstatus == 1)
+		.where(invoice.name != doc.get("name"))
+		.run(as_dict=True)
 	)
 	if issued_before:
 		earlier = [row for row in earlier if get_issue_order(row) < issued_before]
