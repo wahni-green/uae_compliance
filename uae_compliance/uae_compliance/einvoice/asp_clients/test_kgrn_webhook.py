@@ -84,13 +84,13 @@ class TestInboundMapping(FrappeTestCase):
 
 class TestToken(FrappeTestCase):
 	def test_only_the_token_is_accepted(self):
-		self.assertTrue(webhook.valid_token(TOKEN, f"Bearer {TOKEN}"))
-		self.assertFalse(webhook.valid_token(TOKEN, "Bearer other"))
+		self.assertTrue(webhook.valid_token(TOKEN, TOKEN))
+		self.assertFalse(webhook.valid_token(TOKEN, "other"))
 		self.assertFalse(webhook.valid_token(TOKEN, TOKEN.upper()))
 		self.assertFalse(webhook.valid_token(TOKEN, None))
 
 	def test_a_row_with_no_token_accepts_nothing(self):
-		self.assertFalse(webhook.valid_token("", "Bearer "))
+		self.assertFalse(webhook.valid_token("", ""))
 		self.assertFalse(webhook.valid_token(None, None))
 
 
@@ -99,7 +99,7 @@ class TestReceiver(FrappeTestCase):
 	and what it logs."""
 
 	def call(
-		self, row="enabled", headers=None, raw=None, authorization=f"Bearer {TOKEN}", trn="101010101100003"
+		self, row="enabled", headers=None, raw=None, token=TOKEN, trn="101010101100003"
 	):
 		rows = {
 			"enabled": frappe._dict(company="C", provider="KGRN", enabled=1),
@@ -108,7 +108,7 @@ class TestReceiver(FrappeTestCase):
 			"none": None,
 		}
 		raw = json.dumps(body()).encode() if raw is None else raw
-		sent = {**HEADERS, **(headers or {}), "Authorization": authorization}
+		sent = {**HEADERS, **(headers or {}), "X-Webhook-Token": token}
 		frappe.local.response = frappe._dict()
 		with (
 			patch.object(webhook.frappe.db, "get_value", side_effect=[rows[row], trn]),
@@ -138,7 +138,7 @@ class TestReceiver(FrappeTestCase):
 		self.queued.assert_not_called()
 
 	def test_a_wrong_token_is_refused(self):
-		self.call(authorization="Bearer other")
+		self.call(token="other")
 
 		self.assertEqual(self.answer, {"status": "refused"})
 		self.assertEqual(frappe.local.response["http_status_code"], 401)

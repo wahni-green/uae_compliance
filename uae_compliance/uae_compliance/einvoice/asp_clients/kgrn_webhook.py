@@ -2,8 +2,8 @@
 
 KGRN calls our address with the invoice as the body and the delivery in `X-KGRN-*` headers, and calls it
 again if we answer anything but 2xx (a resend from its portal does the same). KGRN signs the call with a
-scheme we choose; this one is a Bearer token, kept as the Webhook Secret of the company row. There is
-nothing to register: KGRN staff set the address and the token for the entity in their portal."""
+scheme we choose; this one is a token in the `X-Webhook-Token` header, kept as the Webhook Secret of the company row. There is
+nothing to register: KGRN staff set the address, the header name and the token for the entity in their portal."""
 
 import hmac
 import json
@@ -18,6 +18,9 @@ from uae_compliance.uae_compliance.einvoice.asp_clients.kgrn_inbound_mapping imp
 SETTING = "UAE E-Invoice Company Setting"
 PROVIDER = "KGRN"
 TEST_EVENT = "erp.webhook.test"
+# Not `Authorization`: Frappe takes a Bearer token there for its own OAuth and refuses the call before it
+# reaches us. KGRN sends the token in a header of this name (its "API key - header" scheme).
+TOKEN_HEADER = "X-Webhook-Token"
 HEADERS = (
 	"x-kgrn-event",
 	"x-kgrn-doc-type",
@@ -27,10 +30,9 @@ HEADERS = (
 )
 
 
-def valid_token(secret: str, authorization: str | None) -> bool:
-	"""`Authorization: Bearer <token>`, compared in constant time."""
-	token = (authorization or "").removeprefix("Bearer ").strip()
-	return bool(secret) and hmac.compare_digest(secret.encode(), token.encode())
+def valid_token(secret: str, token: str | None) -> bool:
+	"""The token KGRN sends in `X-Webhook-Token`, compared in constant time."""
+	return bool(secret) and hmac.compare_digest(secret.encode(), (token or "").strip().encode())
 
 
 # Guest on purpose: KGRN has no session. Nothing is logged before the token has been checked against the
@@ -45,7 +47,7 @@ def receive(setting: str | None = None):
 		return {"status": "gone"}
 
 	secret = get_decrypted_password(SETTING, setting, "webhook_secret", raise_exception=False)
-	if not valid_token(secret, frappe.get_request_header("Authorization")):
+	if not valid_token(secret, frappe.get_request_header(TOKEN_HEADER)):
 		frappe.local.response["http_status_code"] = 401
 		return {"status": "refused"}
 

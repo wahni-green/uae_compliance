@@ -70,13 +70,13 @@ The key belongs to one company in Omega One, so give each company its own row. I
 | Client Secret | the entity's API token (`kgrn_out_...`), from your KGRN contact |
 | Extra Configuration | optional JSON: `timeout` in seconds (default 60), and `webhook_base_url` (the public address of this site, for a site behind a tunnel) |
 | Webhook URL | read-only: the address KGRN calls with received invoices |
-| Webhook Secret | a token you choose, to paste into KGRN's portal as the Bearer token of that call |
+| Webhook Secret | a token you choose, to paste into KGRN's portal as the value of an `X-Webhook-Token` header (KGRN's "API key - header" scheme) |
 
 The token belongs to one entity at KGRN, so give each company its own row. The company's TRN must be the one the token belongs to. KGRN uses the Peppol ID registered for the token as the seller's electronic address, so it must be the company's TIN.
 
-**Received invoices.** KGRN pushes them; this app does not fetch them. Give your KGRN contact the Webhook URL and the Webhook Secret as a Bearer token, and ask them to switch on *Use API v2 payload* for the entity. The site must be reachable over public HTTPS. A delivery whose `X-KGRN-Entity-Trn` header names another TRN than the company's is answered with 422 so that KGRN shows it as failed. A delivery without that header, or one whose invoice names another buyer, is accepted and logged; the log then shows it as Invalid.
+**Received invoices.** KGRN pushes them; this app does not fetch them. Give your KGRN contact the Webhook URL and the Webhook Secret, to be sent in an `X-Webhook-Token` header (not as a Bearer token: Frappe refuses an `Authorization: Bearer` call it does not know), and ask them to switch on *Use API v2 payload* for the entity. The site must be reachable over public HTTPS. A delivery whose `X-KGRN-Entity-Trn` header names another TRN than the company's is answered with 422 so that KGRN shows it as failed. A delivery without that header is accepted and logged as usual (Delivered when the invoice is valid and names the company as buyer). One whose invoice names another buyer is accepted and logged too, and the log then shows it as Invalid.
 
-**Status and checks.** The status is read from KGRN's invoice report at each poll, and saving the row checks the token and warns when the Peppol ID or TRN KGRN has registered is not the company's. KGRN has no call to list received invoices, so the push above is the only way they arrive. See [Phase 11](todo/phase-11-kgrn-adapter.md).
+**Status and checks.** The status is read from KGRN's invoice report at each poll, and saving the settings checks the token and warns when the Peppol ID or TRN KGRN has registered is not the company's. The check runs for a row that is new, switched on, or changed in its company, provider, environment, Endpoint URL or Client Secret; saving a row left as it was (or changing only its Extra Configuration) does not check it. KGRN has no call to list received invoices, so the push above is the only way they arrive. See [Phase 11](todo/phase-11-kgrn-adapter.md).
 
 ### Tronstride
 | Field | Value |
