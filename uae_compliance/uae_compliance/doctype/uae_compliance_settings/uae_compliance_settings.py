@@ -10,6 +10,11 @@ from uae_compliance.uae_compliance.utils.rounding import warn_if_not_commercial_
 
 
 class UAEComplianceSettings(Document):
+	def before_validate(self):
+		# Frappe masks a Password field of a child row while it validates, so a token typed in is only
+		# known now. `on_update` needs it to tell a changed token from a saved one.
+		self._typed_secrets = {row.name for row in self.companies if _is_typed(row.client_secret)}
+
 	def validate(self):
 		self.validate_unique_vat_account_per_company()
 		self.validate_account_ownership()
@@ -168,8 +173,12 @@ class UAEComplianceSettings(Document):
 		if not old or not old.enabled:
 			return True
 
-		secret_typed = row.client_secret and row.client_secret != "*" * len(row.client_secret)
 		return bool(
-			secret_typed
+			row.name in getattr(self, "_typed_secrets", ())
 			or any(row.get(f) != old.get(f) for f in ("company", "provider", "environment", "endpoint_url"))
 		)
+
+
+def _is_typed(secret: str | None) -> bool:
+	"""Whether a Password field holds a value typed in, not the asterisks shown for a saved one."""
+	return bool(secret) and secret != "*" * len(secret)

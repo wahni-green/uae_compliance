@@ -189,3 +189,38 @@ class TestUAEEInvoiceCompanies(FrappeTestCase):
 		self.settings.save()
 		frappe.clear_document_cache("UAE Compliance Settings", "UAE Compliance Settings")
 		self.assertRaises(frappe.ValidationError, registry.get_client, self.company)
+
+
+class TestRegistrationCheckTrigger(FrappeTestCase):
+	"""Which rows of the settings are asked about their registration when the settings are saved."""
+
+	def row(self, **values):
+		return frappe._dict(
+			{
+				"name": "r1",
+				"company": "C",
+				"provider": "KGRN",
+				"environment": "Sandbox",
+				"endpoint_url": "https://uat",
+				"enabled": 1,
+				**values,
+			}
+		)
+
+	def changed(self, row, saved, typed=()):
+		settings = frappe.new_doc("UAE Compliance Settings")
+		settings._typed_secrets = set(typed)
+		before = frappe._dict(companies=[saved] if saved else [])
+		settings.get_doc_before_save = lambda: before
+		return settings._connection_changed(row)
+
+	def test_a_row_left_as_it_was_is_not_checked(self):
+		self.assertFalse(self.changed(self.row(extra_config="{}"), self.row()))
+
+	def test_a_new_or_switched_on_row_is_checked(self):
+		self.assertTrue(self.changed(self.row(), None))
+		self.assertTrue(self.changed(self.row(), self.row(enabled=0)))
+
+	def test_a_changed_address_or_token_is_checked(self):
+		self.assertTrue(self.changed(self.row(endpoint_url="https://live"), self.row()))
+		self.assertTrue(self.changed(self.row(), self.row(), typed={"r1"}))
