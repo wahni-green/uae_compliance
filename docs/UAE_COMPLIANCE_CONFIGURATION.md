@@ -74,9 +74,9 @@ The key belongs to one company in Omega One, so give each company its own row. I
 
 The token belongs to one entity at KGRN, so give each company its own row. The company's TRN must be the one the token belongs to. KGRN uses the Peppol ID registered for the token as the seller's electronic address, so it must be the company's TIN.
 
-**Received invoices.** KGRN pushes them; this app does not fetch them. Give your KGRN contact the Webhook URL and the Webhook Secret as a Bearer token, and ask them to switch on *Use API v2 payload* for the entity. The site must be reachable over public HTTPS. A delivery for another entity's TRN is answered with 422 so that KGRN shows it as failed.
+**Received invoices.** KGRN pushes them; this app does not fetch them. Give your KGRN contact the Webhook URL and the Webhook Secret as a Bearer token, and ask them to switch on *Use API v2 payload* for the entity. The site must be reachable over public HTTPS. A delivery whose `X-KGRN-Entity-Trn` header names another TRN than the company's is answered with 422 so that KGRN shows it as failed. A delivery without that header, or one whose invoice names another buyer, is accepted and logged; the log then shows it as Invalid.
 
-**Not available yet.** KGRN documents no call to read a status, to check a token or to list received invoices. A sent invoice stays Submitted unless the send itself answered Cleared, and a wrong token shows at the first send. See [Phase 11](todo/phase-11-kgrn-adapter.md).
+**Status and checks.** The status is read from KGRN's invoice report at each poll, and saving the row checks the token and warns when the Peppol ID or TRN KGRN has registered is not the company's. KGRN has no call to list received invoices, so the push above is the only way they arrive. See [Phase 11](todo/phase-11-kgrn-adapter.md).
 
 ### Tronstride
 | Field | Value |

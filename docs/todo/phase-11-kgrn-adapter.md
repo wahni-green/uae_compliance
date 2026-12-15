@@ -47,7 +47,7 @@ Also ask: whether a newer version of the pack exists, and the dates UAT and live
   - `success` with `status: cleared` and `peppol.status: SUCCESS` -> Cleared
   - `success` with another status -> Submitted
   - `VALIDATION_FAILED`, `PEPPOL_REJECTED`, `MAPPING_FAILED` -> `ProviderRejectedError` with the rule IDs and the `fix` text
-  - `ALREADY_SUBMITTED` -> not a failure: return the held document as sent
+  - `ALREADY_SUBMITTED` -> not a failure: Submitted, for the status poll to settle (KGRN does not say whether the held document was delivered)
   - `PEPPOL_QUEUED` -> Submitted, with a note. It is not an error, because KGRN retries
   - 401 token errors -> an auth failure the user must fix; 503 `AUTH_CHECK_FAILED`, 5xx, 429 and timeouts -> the retryable errors
 - [ ] `get_status`: depends on question 1 (and 2). Provider reference is `recordId`. For now it returns Submitted with a note that KGRN has no status call, so a document that was not Cleared by the send stays Submitted

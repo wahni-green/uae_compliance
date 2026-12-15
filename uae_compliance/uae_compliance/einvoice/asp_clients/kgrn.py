@@ -1,4 +1,4 @@
-"""Adapter for KGRN's outbound API v2 (documents in `asp/kgrn/`, not committed).
+"""Adapter for KGRN's outbound API v2 (KGRN's documents are kept locally in `asp/kgrn/`, not committed).
 
 KGRN takes the invoice's fields as JSON in the UAE PINT V2.0 structure, builds and validates the UBL
 document itself, and sends it to its Peppol Access Point. Its answer to a send is synchronous.
@@ -10,9 +10,8 @@ document itself, and sends it to its Peppol Access Point. Its answer to a send i
   answer updates the same invoice instead of making another.
 - KGRN reads an invoice by its number and year, not by its `recordId`, so the provider reference we
   keep is `<number>|<year>`. The `recordId` stays in the stored response.
-- Built from the documents alone; not yet run against KGRN's UAT. `validate_credentials` calls KGRN's
-  whoami and `get_status` reads KGRN's JSON invoice report. KGRN has no call to list received
-  invoices (they arrive by webhook), so `fetch_inbound` returns nothing."""
+- `validate_credentials` calls KGRN's whoami and `get_status` reads KGRN's JSON invoice report. KGRN has
+  no call to list received invoices (they arrive by webhook), so `fetch_inbound` returns nothing."""
 
 import frappe
 import requests
