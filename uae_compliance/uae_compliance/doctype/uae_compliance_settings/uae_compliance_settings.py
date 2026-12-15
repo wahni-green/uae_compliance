@@ -4,9 +4,16 @@ import re
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils.password import get_decrypted_password
 
 from uae_compliance.uae_compliance.einvoice.registry import get_provider_class
 from uae_compliance.uae_compliance.utils.rounding import warn_if_not_commercial_rounding
+
+# The module of each provider that takes webhooks, with the registration the button also calls.
+WEBHOOK_MODULES = {
+	"Omega One": "uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook",
+	"Tronstride": "uae_compliance.uae_compliance.einvoice.asp_clients.tronstride_webhook",
+}
 
 
 class UAEComplianceSettings(Document):
@@ -124,8 +131,6 @@ class UAEComplianceSettings(Document):
 			)
 
 	def has_secret(self, row) -> bool:
-		from frappe.utils.password import get_decrypted_password
-
 		if row.client_secret and row.client_secret != "*" * len(row.client_secret):
 			return True
 
@@ -133,3 +138,55 @@ class UAEComplianceSettings(Document):
 
 	def on_update(self):
 		frappe.clear_document_cache(self.doctype, self.name)
+		self.register_webhooks_in_background()
+
+	def register_webhooks_in_background(self):
+		"""Register the webhook of each row that takes one and has none yet, once the save is committed.
+		A row that already has its secret is left alone: registering again gives it a new secret."""
+		if frappe.flags.in_test or frappe.flags.in_install or frappe.flags.in_migrate:
+			return
+
+		for row in self.get_rows_awaiting_webhook():
+			frappe.enqueue(
+				"uae_compliance.uae_compliance.doctype.uae_compliance_settings.uae_compliance_settings.register_webhook",
+				setting=row.name,
+				user=frappe.session.user,
+				enqueue_after_commit=True,
+			)
+
+	def get_rows_awaiting_webhook(self) -> list:
+		return [
+			row
+			for row in self.companies
+			if row.enabled
+			and row.provider in WEBHOOK_MODULES
+			and not get_decrypted_password(row.doctype, row.name, "webhook_secret", raise_exception=False)
+			and self.is_webhook_address_public(row)
+		]
+
+	def is_webhook_address_public(self, row) -> bool:
+		"""A development site without public HTTPS stays on polling, so there is no point in trying."""
+		extra = json.loads(row.extra_config) if row.extra_config else {}
+		module = frappe.get_module(WEBHOOK_MODULES[row.provider])
+		return module.webhook_url(row.name, extra).startswith("https://")
+
+
+def register_webhook(setting: str, user: str) -> None:
+	"""The background job: register the row's webhook and tell `user` how it went, since the save they
+	made has long returned. A refusal is reported, not raised: the settings were saved, and the
+	Register Webhook button is there to try again."""
+	row = frappe.get_doc("UAE E-Invoice Company Setting", setting)
+	try:
+		message = frappe.get_attr(f"{WEBHOOK_MODULES[row.provider]}.register_webhook")(setting)
+		frappe.db.commit()  # nosemgrep
+		indicator = "green"
+	except Exception as e:
+		frappe.db.rollback()
+		message = _("The settings are saved, but the webhook could not be registered: {0}").format(str(e))
+		indicator = "orange"
+
+	frappe.publish_realtime(
+		"msgprint",
+		{"message": message, "title": _("Webhook for {0}").format(row.company), "indicator": indicator},
+		user=user,
+	)
