@@ -98,9 +98,7 @@ class TestReceiver(FrappeTestCase):
 	"""`receive` with the request, the settings row and the logging replaced: what matters is the answer
 	and what it logs."""
 
-	def call(
-		self, row="enabled", headers=None, raw=None, token=TOKEN, trn="101010101100003"
-	):
+	def call(self, row="enabled", headers=None, raw=None, token=TOKEN, trn="101010101100003"):
 		rows = {
 			"enabled": frappe._dict(company="C", provider="KGRN", enabled=1),
 			"disabled": frappe._dict(company="C", provider="KGRN", enabled=0),
