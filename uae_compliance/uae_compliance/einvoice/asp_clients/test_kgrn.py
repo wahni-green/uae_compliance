@@ -397,7 +397,9 @@ class TestStatus(KgrnTestCase):
 
 	def test_an_error_is_rejected_with_its_message(self):
 		result, _get = self.status(
-			reply(200, Invoice={"Status": "ERROR", "ErrorFrom": "ACCESS_POINT", "ErrorMessage": "No receiver"})
+			reply(
+				200, Invoice={"Status": "ERROR", "ErrorFrom": "ACCESS_POINT", "ErrorMessage": "No receiver"}
+			)
 		)
 
 		self.assertEqual(result.status, STATUS_REJECTED)

@@ -155,7 +155,9 @@ class UAEComplianceSettings(Document):
 				continue
 
 			for problem in problems:
-				frappe.msgprint(problem, title=_("Check {0} Settings").format(row.provider), indicator="orange")
+				frappe.msgprint(
+					problem, title=_("Check {0} Settings").format(row.provider), indicator="orange"
+				)
 
 	def _connection_changed(self, row) -> bool:
 		"""Whether the row is new, or what it connects with (provider, address, token) or its switch

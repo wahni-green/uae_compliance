@@ -88,7 +88,9 @@ class KgrnASP(ASPClient):
 		invoice = body.get("Invoice") or {}
 		status = REPORT_STATUS.get(invoice.get("Status"))
 		if not status:
-			raise ServiceProviderError(_("KGRN reported an unknown status: {0}").format(invoice.get("Status")))
+			raise ServiceProviderError(
+				_("KGRN reported an unknown status: {0}").format(invoice.get("Status"))
+			)
 
 		return StatusResult(
 			status=status, detail=invoice.get("ErrorMessage") or "", raw_response=frappe.as_json(body)
@@ -111,9 +113,9 @@ class KgrnASP(ASPClient):
 		registered = (entity.get("peppolSenderId") or "").partition(":")[2]
 		if registered and _digits(registered) != _digits(company.uae_tin):
 			problems.append(
-				_("KGRN has {0} registered as the Peppol ID, but the TIN of {1} is {2}. KGRN refuses invoices from a different seller address.").format(
-					entity["peppolSenderId"], self.config.company, company.uae_tin or _("empty")
-				)
+				_(
+					"KGRN has {0} registered as the Peppol ID, but the TIN of {1} is {2}. KGRN refuses invoices from a different seller address."
+				).format(entity["peppolSenderId"], self.config.company, company.uae_tin or _("empty"))
 			)
 		if entity.get("trn") and _digits(entity["trn"]) != _digits(company.uae_trn):
 			problems.append(
