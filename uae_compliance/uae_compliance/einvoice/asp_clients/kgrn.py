@@ -147,11 +147,12 @@ class KgrnASP(ASPClient):
 		reference = f"{document.number}{REFERENCE_SEPARATOR}{year}"
 		raw = frappe.as_json(body)
 		if code == ALREADY_SENT:
-			# Cleared at KGRN already: a retry after an answer we never saw.
+			# A retry after an answer we never saw. KGRN holds the invoice, but not whether it was delivered
+			# (it may still be queued, or refused by the Access Point), so the poll decides.
 			return SubmitResult(
 				provider_reference=reference,
-				status=STATUS_CLEARED,
-				detail=_("KGRN already holds this invoice as sent"),
+				status=STATUS_SUBMITTED,
+				detail=_("KGRN already holds this invoice; its status is read at the next poll"),
 				raw_response=raw,
 			)
 		if code == QUEUED:

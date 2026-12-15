@@ -270,10 +270,10 @@ class TestSubmit(KgrnTestCase):
 		self.assertEqual(result.status, STATUS_SUBMITTED)
 		self.assertEqual(result.provider_reference, self.reference(document))
 
-	def test_a_document_already_sent_is_cleared(self):
+	def test_a_document_already_sent_waits_for_its_status(self):
 		result, _post, document = self.submit(refused(errorCode="ALREADY_SUBMITTED", recordId="rec-3"))
 
-		self.assertEqual(result.status, STATUS_CLEARED)
+		self.assertEqual(result.status, STATUS_SUBMITTED)
 		self.assertEqual(result.provider_reference, self.reference(document))
 
 	def test_a_bypassed_document_is_cleared(self):
