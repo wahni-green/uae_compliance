@@ -1,9 +1,3 @@
-// The module of each provider that receives calls from it: the address it is to call is built from it.
-const WEBHOOK_MODULES = {
-	"Omega One": "omega_one_webhook",
-	KGRN: "kgrn_webhook",
-};
-
 // What each provider reads from the Extra Configuration, with placeholder values to replace. Keys that
 // would change behaviour when left as a sample (the ClearTax trn and branch) are left out.
 const EXTRA_CONFIG_TEMPLATES = {
@@ -11,7 +5,15 @@ const EXTRA_CONFIG_TEMPLATES = {
 	Microvista: { client_code: "CLIENT_CODE", version: "v1", timeout: 60, inbound_days: 30 },
 	KGRN: { timeout: 60 },
 	"Omega One": { timeout: 60, inbound_days: 30 },
+	Tronstride: { timeout: 60, inbound_days: 30 },
 	Mock: { behavior: "clear" },
+};
+
+// The module of each provider that takes webhooks: its receiver and, where it has one, its registration.
+const WEBHOOK_MODULES = {
+	"Omega One": "uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook",
+	KGRN: "uae_compliance.uae_compliance.einvoice.asp_clients.kgrn_webhook",
+	Tronstride: "uae_compliance.uae_compliance.einvoice.asp_clients.tronstride_webhook",
 };
 
 frappe.ui.form.on("UAE Compliance Settings", {
@@ -29,10 +31,8 @@ frappe.ui.form.on("UAE E-Invoice Company Setting", {
 	form_render(frm, cdt, cdn) {
 		// Where the provider is to call: this site, or the `webhook_base_url` of the Extra Configuration.
 		const row = locals[cdt][cdn];
-		const module = WEBHOOK_MODULES[row.provider];
-		if (!module) {
-			return;
-		}
+		const webhookModule = WEBHOOK_MODULES[row.provider];
+		if (!webhookModule) return;
 		let extra = {};
 		try {
 			extra = JSON.parse(row.extra_config || "{}");
@@ -40,14 +40,14 @@ frappe.ui.form.on("UAE E-Invoice Company Setting", {
 			// Unreadable Extra Configuration: show the site's own address.
 		}
 		const base = (extra.webhook_base_url || frappe.urllib.get_base_url()).replace(/\/+$/, "");
-		row.webhook_url = `${base}/api/method/uae_compliance.uae_compliance.einvoice.asp_clients.${module}.receive?setting=${cdn}`;
+		row.webhook_url = `${base}/api/method/${webhookModule}.receive?setting=${cdn}`;
 		frm.fields_dict.companies.grid.refresh();
 	},
 
 	register_webhook(frm, cdt, cdn) {
 		frappe
 			.call({
-				method: "uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook.register_webhook",
+				method: `${WEBHOOK_MODULES[locals[cdt][cdn].provider]}.register_webhook`,
 				args: { setting: cdn },
 				freeze: true,
 			})

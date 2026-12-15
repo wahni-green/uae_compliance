@@ -25,13 +25,21 @@ def get_exclusion_reason(doc, row) -> str | None:
 	customer = frappe.db.get_value(
 		"Customer", doc.customer, ["customer_type", "uae_buyer_category", "represents_company"], as_dict=True
 	)
-	if customer.customer_type == "Individual" or customer.uae_buyer_category == B2C:
+	if is_consumer(customer):
 		return _("The sale is to a consumer (B2C).")
 
 	if is_intra_group_sale(doc, customer.represents_company):
 		return _("The sale is to a member of the company's VAT group.")
 
 	return None
+
+
+def is_consumer(customer) -> bool:
+	"""An explicit buyer category decides; the customer type only decides when no category is set."""
+	if customer.uae_buyer_category:
+		return customer.uae_buyer_category == B2C
+
+	return customer.customer_type == "Individual"
 
 
 def is_intra_group_sale(doc, customer_company: str | None) -> bool:

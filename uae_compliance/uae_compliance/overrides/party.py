@@ -29,3 +29,15 @@ def validate_legal_registration(doc) -> None:
 				_("Set the {0}: the Legal Registration Type is {1}.").format(label, registration_type),
 				title=_("Legal Registration"),
 			)
+
+
+def warn_individual_with_business_category(doc, method=None) -> None:
+	if doc.customer_type == "Individual" and doc.get("uae_buyer_category") in ("B2B", "B2G"):
+		frappe.msgprint(
+			_(
+				"The Customer Type is Individual but the Buyer Category is {0}. The Buyer Category wins: "
+				"sales to this customer are sent as e-invoices."
+			).format(doc.uae_buyer_category),
+			title=_("Buyer Category"),
+			indicator="orange",
+		)
