@@ -277,6 +277,16 @@ class TestSubmit(KgrnTestCase):
 
 			self.assertNotIsInstance(raised.exception, ProviderRejectedError)
 
+	def test_a_malformed_part_of_an_answer_is_a_provider_error(self):
+		for answer in (
+			reply(200, results=[None]),
+			reply(200, results=[[]]),
+			reply(200, results={"success": True}),
+			reply(200, results=[{"success": True, "peppol": "SUCCESS"}]),
+		):
+			with self.subTest(answer=answer.json()), self.assertRaises(ServiceProviderError):
+				self.submit(answer)
+
 	def test_an_answer_that_is_not_an_object_is_a_provider_error(self):
 		for body in ([], None, "ok"):
 			response = reply(200)

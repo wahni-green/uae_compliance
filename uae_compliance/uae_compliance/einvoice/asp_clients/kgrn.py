@@ -85,7 +85,7 @@ class KgrnASP(ASPClient):
 				_("KGRN could not report on {0}: {1}").format(number, body.get("msg") or response.status_code)
 			)
 
-		invoice = body.get("Invoice") or {}
+		invoice = _object(body.get("Invoice"))
 		status = REPORT_STATUS.get(invoice.get("Status"))
 		if not status:
 			raise ServiceProviderError(
@@ -107,7 +107,7 @@ class KgrnASP(ASPClient):
 		except ServiceProviderError as e:
 			return [str(e)]
 
-		entity = who.get("entity") or {}
+		entity = _object(who.get("entity"))
 		company = frappe.db.get_value("Company", self.config.company, ["uae_tin", "uae_trn"], as_dict=True)
 		problems = []
 		registered = (entity.get("peppolSenderId") or "").partition(":")[2]
@@ -142,7 +142,13 @@ class KgrnASP(ASPClient):
 		"""The result of our one invoice. A request refused as a whole has no results: the body is the
 		result."""
 		results = body.get("results")
-		return results[0] if results else body
+		if not results:
+			return body
+
+		if not isinstance(results, list) or not isinstance(results[0], dict):
+			raise ServiceProviderError(_("KGRN answered with something unexpected"))
+
+		return results[0]
 
 	def _outcome(self, result: dict, body: dict, document: OutgoingDocument) -> SubmitResult:
 		code = result.get("errorCode")
@@ -176,7 +182,7 @@ class KgrnASP(ASPClient):
 
 	@staticmethod
 	def _accepted(result: dict, reference: str, raw: str) -> SubmitResult:
-		peppol = result.get("peppol") or {}
+		peppol = _object(result.get("peppol"))
 		message = result.get("message") or ""
 		# A bypassed document is taken and reported, with nothing to deliver: KGRN treats it as a success.
 		if peppol.get("status") == PEPPOL_BYPASSED:
@@ -260,3 +266,15 @@ class KgrnASP(ASPClient):
 def _digits(value: str | None) -> str:
 	"""A TIN or TRN without the spaces or dashes it may be written with."""
 	return "".join(c for c in (value or "") if c.isalnum())
+
+
+def _object(value) -> dict:
+	"""A part of KGRN's answer that is an object, or nothing. Anything else is a malformed answer, which
+	is a provider error that is tried again, not an invoice that was refused."""
+	if value is None or value == "":
+		return {}
+
+	if not isinstance(value, dict):
+		raise ServiceProviderError(_("KGRN answered with something unexpected"))
+
+	return value
