@@ -58,7 +58,7 @@ Also ask: whether a newer version of the pack exists, and the dates UAT and live
 ## Inbound push receiver
 - [x] `asp_clients/kgrn_webhook.py`, modelled on `omega_one_webhook.py`: a guest-allowed method with the company row in the URL, so the receiver finds the credential before it checks it
 - [x] Authentication: Bearer token chosen by us, stored encrypted as `webhook_secret` on UAE E-Invoice Company Setting (the field Omega One already uses), compared in constant time. Answer 401 on a mismatch and 410 when the row is disabled or is no longer KGRN
-- [x] Read the raw body as JSON, then queue the work and answer 2xx at once. `erp.webhook.test` is answered 2xx and nothing else
+- [x] Read the raw body as JSON, log the invoice (not queued: the answer is the receipt, so an accepted delivery cannot be lost) and answer 2xx. `erp.webhook.test` is answered 2xx and nothing else
 - [x] A document becomes an `InboundDocument` with `provider_reference` from `X-KGRN-Record-Id` and `model` from the 217 fields (`kgrn_inbound_mapping.py`), mapped to the keys of `inbound.parse_document`. KGRN sends no document UUID, so the Peppol instance ID (`X-KGRN-Instance-Id`) stands in. The whole delivered invoice is kept in the model, so the log holds it. Repeated deliveries are skipped by reference (`inbound.receive_pushed`, under the same lock as a fetch)
 - [x] Match the entity by `X-KGRN-Entity-Trn` against the company's TRN, and refuse a delivery for another entity
 - [x] Settings: a read-only webhook URL and the token (Webhook Secret) to paste into the KGRN portal; the fields show for KGRN as well as Omega One. There is no registration call, so no "Register Webhook" button. KGRN staff set the endpoint and the auth scheme, and tick "Use API v2 payload"

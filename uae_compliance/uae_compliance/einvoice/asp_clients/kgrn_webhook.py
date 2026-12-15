@@ -33,7 +33,7 @@ def valid_token(secret: str, authorization: str | None) -> bool:
 	return bool(secret) and hmac.compare_digest(secret.encode(), token.encode())
 
 
-# Guest on purpose: KGRN has no session. Nothing is queued before the token has been checked against the
+# Guest on purpose: KGRN has no session. Nothing is logged before the token has been checked against the
 # secret of the row the address names.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 def receive(setting: str | None = None):
@@ -64,7 +64,9 @@ def receive(setting: str | None = None):
 		frappe.local.response["http_status_code"] = 422
 		return {"status": _("The delivery is for TRN {0}, not {1}").format(headers["x-kgrn-entity-trn"], trn)}
 
-	frappe.enqueue(handle_delivery, queue="short", company=row.company, body=body, headers=headers)
+	# Logged before the answer, not queued: the log is the receipt, and a delivery that was answered with
+	# success but lost to a queue or to a settings change meanwhile would never come again.
+	handle_delivery(row.company, body, headers)
 	return {"status": "ok"}
 
 
@@ -81,7 +83,7 @@ def handle_delivery(company: str, body: dict, headers: dict) -> None:
 	"""Log the delivered invoice. A delivery logged already (KGRN resends) is left as it is."""
 	from uae_compliance.uae_compliance.einvoice.inbound import receive_pushed
 
-	# The job runs as the Guest that queued it; the scheduler's own fetches run as Administrator too.
+	# The request is a Guest's; the scheduler's own fetches run as Administrator too.
 	frappe.set_user("Administrator")  # nosemgrep
 	receive_pushed(
 		company,

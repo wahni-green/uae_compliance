@@ -95,8 +95,8 @@ class TestToken(FrappeTestCase):
 
 
 class TestReceiver(FrappeTestCase):
-	"""`receive` with the request, the settings row and the queue replaced: what matters is the answer
-	and the job it queues."""
+	"""`receive` with the request, the settings row and the logging replaced: what matters is the answer
+	and what it logs."""
 
 	def call(
 		self, row="enabled", headers=None, raw=None, authorization=f"Bearer {TOKEN}", trn="101010101100003"
@@ -115,24 +115,23 @@ class TestReceiver(FrappeTestCase):
 			patch.object(webhook, "get_decrypted_password", return_value=TOKEN),
 			patch.object(webhook.frappe, "request", MagicMock(get_data=lambda: raw), create=True),
 			patch.object(webhook.frappe, "get_request_header", lambda name: sent.get(name)),
-			patch.object(webhook.frappe, "enqueue") as enqueue,
+			patch.object(webhook, "handle_delivery") as handle,
 		):
-			self.queued = enqueue
+			self.queued = handle
 			self.answer = webhook.receive("ROW")
 
 		return self.answer
 
-	def test_a_delivery_queues_the_invoice(self):
+	def test_a_delivery_is_logged_before_it_is_answered(self):
 		self.call()
 
 		self.assertEqual(self.answer, {"status": "ok"})
-		kwargs = self.queued.call_args.kwargs
-		self.assertEqual(self.queued.call_args.args[0], webhook.handle_delivery)
-		self.assertEqual(kwargs["company"], "C")
-		self.assertEqual(kwargs["body"]["InvoiceID"], "BH-SB-1")
-		self.assertEqual(kwargs["headers"]["x-kgrn-record-id"], "rec-1")
+		company, delivered, headers = self.queued.call_args.args
+		self.assertEqual(company, "C")
+		self.assertEqual(delivered["InvoiceID"], "BH-SB-1")
+		self.assertEqual(headers["x-kgrn-record-id"], "rec-1")
 
-	def test_a_test_call_is_answered_and_queues_nothing(self):
+	def test_a_test_call_is_answered_and_logs_nothing(self):
 		self.call(headers={"x-kgrn-event": "erp.webhook.test"}, raw=b"{}")
 
 		self.assertEqual(self.answer, {"status": "ok"})
