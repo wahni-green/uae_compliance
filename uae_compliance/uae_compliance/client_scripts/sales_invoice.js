@@ -23,8 +23,25 @@ frappe.ui.form.on("Sales Invoice", {
 	refresh(frm) {
 		show_einvoice_status(frm);
 		show_credit_note_reason_descriptions(frm);
+		filter_original_invoice(frm);
+	},
+	customer(frm) {
+		frm.set_value("uae_original_invoice", null);
 	},
 });
+
+// Only a submitted invoice of this customer and company, dated on or before the credit note.
+function filter_original_invoice(frm) {
+	frm.set_query("uae_original_invoice", () => ({
+		filters: {
+			docstatus: 1,
+			is_return: 0,
+			customer: frm.doc.customer,
+			company: frm.doc.company,
+			posting_date: ["<=", frm.doc.posting_date],
+		},
+	}));
+}
 
 // The stored value stays the code; the dropdown also shows what the code means.
 function show_credit_note_reason_descriptions(frm) {

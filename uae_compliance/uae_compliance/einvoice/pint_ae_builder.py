@@ -50,7 +50,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 from uae_compliance.uae_compliance.einvoice.exceptions import EInvoiceNotSupportedError
 from uae_compliance.uae_compliance.einvoice.unit_codes import get_unit_code
 from uae_compliance.uae_compliance.overrides.transaction import get_default_exemption_reason
-from uae_compliance.uae_compliance.utils.print_data import get_output_vat_amount
+from uae_compliance.uae_compliance.utils.print_data import get_original_invoice, get_output_vat_amount
 from uae_compliance.uae_compliance.utils.tax_account import (
 	get_item_wise_vat_rates,
 	is_output_vat_account,
@@ -333,7 +333,7 @@ class PintAEBuilder:
 			"buyer_reference": doc.get("po_no"),
 			"credit_note": {
 				"reason_code": doc.get("uae_credit_note_reason_code"),
-				"preceding_number": doc.get("return_against"),
+				"preceding_number": get_original_invoice(doc),
 				"preceding_date": self._preceding_date(),
 			}
 			if self.is_credit_note
@@ -398,10 +398,11 @@ class PintAEBuilder:
 		return None
 
 	def _preceding_date(self):
-		if not self.doc.get("return_against"):
+		original = get_original_invoice(self.doc)
+		if not original:
 			return None
 
-		date = frappe.db.get_value("Sales Invoice", self.doc.return_against, "posting_date")
+		date = frappe.db.get_value("Sales Invoice", original, "posting_date")
 		return getdate(date).isoformat() if date else None
 
 	def _summary(self) -> dict:
@@ -506,9 +507,9 @@ class PintAEBuilder:
 
 	def _references(self, root):
 		doc = self.doc
-		if self.is_credit_note and doc.get("return_against"):
+		if self.is_credit_note and get_original_invoice(doc):
 			original = frappe.db.get_value(
-				"Sales Invoice", doc.return_against, ["name", "posting_date"], as_dict=True
+				"Sales Invoice", get_original_invoice(doc), ["name", "posting_date"], as_dict=True
 			)
 			billing = _add(root, "cac", "BillingReference")
 			reference = _add(billing, "cac", "InvoiceDocumentReference")

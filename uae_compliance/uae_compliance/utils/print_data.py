@@ -59,12 +59,18 @@ def get_tax_invoice_data(doc) -> dict:
 	}
 
 
+def get_original_invoice(doc) -> str | None:
+	"""The invoice a credit note credits: the one it was returned against, or else the one chosen on
+	it, as a credit note made from a returned Delivery Note has no `return_against`."""
+	return doc.get("return_against") or doc.get("uae_original_invoice")
+
+
 def get_value_before_credit_note(doc, issued_before=None) -> float:
 	"""The invoice value (excluding VAT, in company currency) a credit note starts from: the original
 	invoice value less the credit notes already submitted against it. `issued_before` restricts that
 	to credit notes issued earlier, as returned by get_issue_order(); only the one-off
 	backfill of credit notes from before the value was stored uses it."""
-	original = doc.get("return_against")
+	original = get_original_invoice(doc)
 	if not original:
 		return 0.0
 
@@ -78,7 +84,7 @@ def get_value_before_credit_note(doc, issued_before=None) -> float:
 			invoice.creation,
 			invoice.name,
 		)
-		.where(invoice.return_against == original)
+		.where((invoice.return_against == original) | (invoice.uae_original_invoice == original))
 		.where(invoice.docstatus == 1)
 		.where(invoice.name != doc.get("name"))
 		.run(as_dict=True)
@@ -104,7 +110,7 @@ def get_credit_note_values(doc) -> dict:
 	The starting value is stored on the credit note when it is submitted, so reprinting it never
 	changes with the order other credit notes were drafted in. A draft shows a live preview of the
 	value left after the credit notes submitted so far."""
-	if not doc.get("return_against"):
+	if not get_original_invoice(doc):
 		return {}
 
 	if doc.get("docstatus") == 1:
