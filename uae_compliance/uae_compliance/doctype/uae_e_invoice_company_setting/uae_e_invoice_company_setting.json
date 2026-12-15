@@ -27,7 +27,9 @@
   "client_id",
   "client_secret",
   "extra_config",
+  "webhooks_section",
   "webhook_url",
+  "webhooks_column",
   "webhook_secret",
   "register_webhook"
  ],
@@ -94,23 +96,31 @@
    "options": "JSON"
   },
   {
+   "fieldname": "webhooks_section",
+   "fieldtype": "Section Break",
+   "label": "Webhook",
+   "depends_on": "eval:['Omega One', 'Tronstride'].includes(doc.provider)"
+  },
+  {
    "fieldname": "webhook_url",
    "fieldtype": "Data",
    "label": "Webhook URL",
-   "read_only": 1,
-   "depends_on": "eval:['Omega One', 'Tronstride'].includes(doc.provider)"
+   "read_only": 1
+  },
+  {
+   "fieldname": "webhooks_column",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "webhook_secret",
    "fieldtype": "Password",
-   "label": "Webhook Secret",
-   "depends_on": "eval:['Omega One', 'Tronstride'].includes(doc.provider)"
+   "label": "Webhook Secret"
   },
   {
    "fieldname": "register_webhook",
    "fieldtype": "Button",
    "label": "Register Webhook",
-   "depends_on": "eval:['Omega One', 'Tronstride'].includes(doc.provider) && !doc.__islocal"
+   "depends_on": "eval:!doc.__islocal"
   }
  ]
 }
