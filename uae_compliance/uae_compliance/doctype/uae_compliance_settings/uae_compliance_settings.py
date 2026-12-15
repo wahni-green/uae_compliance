@@ -136,12 +136,16 @@ class UAEComplianceSettings(Document):
 		self.warn_about_registration()
 
 	def warn_about_registration(self):
-		"""Ask each enabled provider whether its registered details are the company's. A warning only: a
-		provider that cannot be reached must not stop the settings from being saved."""
+		"""Ask each provider row that was added or changed whether its registered details are the
+		company's. A warning only: a provider that cannot be reached must not stop the settings from
+		being saved, so the check is not made for a row left as it was."""
 		from uae_compliance.uae_compliance.einvoice.registry import get_client
 
+		if frappe.flags.in_test or frappe.flags.in_install:
+			return
+
 		for row in self.companies:
-			if not row.enabled or frappe.flags.in_test or frappe.flags.in_install:
+			if not row.enabled or not self._connection_changed(row):
 				continue
 
 			try:
@@ -152,3 +156,18 @@ class UAEComplianceSettings(Document):
 
 			for problem in problems:
 				frappe.msgprint(problem, title=_("Check {0} Settings").format(row.provider), indicator="orange")
+
+	def _connection_changed(self, row) -> bool:
+		"""Whether the row is new, or what it connects with (provider, address, token) or its switch
+		has changed since the last save."""
+		before = self.get_doc_before_save()
+		saved = {r.name: r for r in before.companies} if before else {}
+		old = saved.get(row.name)
+		if not old or not old.enabled:
+			return True
+
+		secret_typed = row.client_secret and row.client_secret != "*" * len(row.client_secret)
+		return bool(
+			secret_typed
+			or any(row.get(f) != old.get(f) for f in ("company", "provider", "environment", "endpoint_url"))
+		)

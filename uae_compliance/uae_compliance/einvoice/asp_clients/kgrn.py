@@ -43,6 +43,8 @@ SEND_PATH = "/api/v2/external/outbound/invoice"
 WHOAMI_PATH = "/api/v1/external/outbound/whoami"
 REPORT_PATH = "/api/v2/external/process/reports/UAE_JSON_Standard_Report"
 REFERENCE_SEPARATOR = "|"
+# Seconds a user waits at most for the check made when the settings are saved.
+CHECK_TIMEOUT = 10
 # What the Access Point answers when it accepted a document and had no one to deliver it to: a deemed
 # supply, whose buyer has no Access Point. KGRN reports it to the FTA and counts it as a success.
 PEPPOL_BYPASSED = "BYPASSED"
@@ -100,7 +102,7 @@ class KgrnASP(ASPClient):
 		"""KGRN takes the seller from the token and refuses an invoice whose seller address is not the
 		registered Peppol ID (AE-SELLER-EAS), so the company's TIN has to be that ID."""
 		try:
-			who = self._whoami()
+			who = self._whoami(timeout=CHECK_TIMEOUT)
 		except ServiceProviderError as e:
 			return [str(e)]
 
@@ -122,9 +124,9 @@ class KgrnASP(ASPClient):
 			)
 		return problems
 
-	def _whoami(self) -> dict:
+	def _whoami(self, timeout: int | None = None) -> dict:
 		"""Ask whom the token belongs to. This creates no invoice."""
-		response = self._get(WHOAMI_PATH)
+		response = self._get(WHOAMI_PATH, timeout=timeout)
 		body = self._body(response)
 		self._refused_token(response, body)
 		if response.status_code >= 400:
@@ -206,13 +208,13 @@ class KgrnASP(ASPClient):
 		errors the pipeline retries. Other refusals are in the body, for `_outcome`."""
 		return self._body(self._call(requests.post, SEND_PATH, json=payload))
 
-	def _get(self, path: str, params: dict | None = None):
-		return self._call(requests.get, path, params=params)
+	def _get(self, path: str, params: dict | None = None, timeout: int | None = None):
+		return self._call(requests.get, path, params=params, timeout=timeout or self.timeout)
 
-	def _call(self, method, path: str, **kwargs):
+	def _call(self, method, path: str, timeout: int | None = None, **kwargs):
 		url = f"{self.config.endpoint_url.rstrip('/')}{path}"
 		try:
-			return method(url, headers=self._headers(), timeout=self.timeout, **kwargs)
+			return method(url, headers=self._headers(), timeout=timeout or self.timeout, **kwargs)
 		except requests.Timeout as e:
 			raise GatewayTimeoutError(_("KGRN did not answer in time")) from e
 		except requests.ConnectionError as e:
