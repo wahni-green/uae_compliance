@@ -50,6 +50,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 from uae_compliance.uae_compliance.einvoice.exceptions import EInvoiceNotSupportedError
 from uae_compliance.uae_compliance.einvoice.unit_codes import get_unit_code
 from uae_compliance.uae_compliance.overrides.transaction import get_default_exemption_reason
+from uae_compliance.uae_compliance.utils.company import get_company_legal_name
 from uae_compliance.uae_compliance.utils.print_data import get_original_invoice, get_output_vat_amount
 from uae_compliance.uae_compliance.utils.tax_account import (
 	get_item_wise_vat_rates,
@@ -609,7 +610,7 @@ class PintAEBuilder:
 		seller = {
 			"endpoint": company.uae_tin or "",
 			"name": doc.company,
-			"legal_name": doc.company,
+			"legal_name": get_company_legal_name(doc.company),
 			"trn": company.uae_trn,
 			"legal_id": company.uae_legal_registration_id,
 			"legal_type": company.uae_legal_registration_type,

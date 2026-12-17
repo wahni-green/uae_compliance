@@ -16,6 +16,7 @@ from frappe.utils import flt, formatdate, getdate, now_datetime
 
 import uae_compliance
 from uae_compliance.uae_compliance.constants.vat_return import REVERSE_CHARGE_SUPPLY_CATEGORY
+from uae_compliance.uae_compliance.utils.company import get_company_legal_name
 from uae_compliance.uae_compliance.utils.vat_return import get_invoice_rows
 
 FAF_VERSION = "FAFv1.0.0"
@@ -97,7 +98,7 @@ def _company_information(company: str, from_date, to_date):
 		"FAFVersion",
 	]
 	row = [
-		_text(company, 100),
+		_text(get_company_legal_name(company), 100),
 		_text(values.uae_company_name_in_arabic, 100),
 		_text(values.uae_trn, 15),
 		"",

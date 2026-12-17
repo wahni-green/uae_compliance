@@ -51,6 +51,13 @@ class TestFAF(VATReturnTestCase):
 		self.assertEqual(values["PeriodStart"], values["PeriodEnd"])
 		self.assertRegex(values["PeriodStart"], r"^\d{2}-\d{2}-\d{4}$")
 
+	def test_company_information_uses_the_trade_licence_name(self):
+		frappe.db.set_value("Company", self.company, "uae_legal_name", "Licensed Name LLC")
+		frappe.clear_cache(doctype="Company")
+		header, row = _tables(self._generate())[0]
+
+		self.assertEqual(dict(zip(header, row, strict=True))["TaxablePersonNameEn"], "Licensed Name LLC")
+
 	def test_customer_listing_and_totals(self):
 		self.sale(rate=1000, emirate="Dubai")
 		self.sale(item="_Test Zero Item", rate=300, vat_rate=0)

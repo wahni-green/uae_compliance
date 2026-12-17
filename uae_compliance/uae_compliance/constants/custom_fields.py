@@ -341,7 +341,8 @@ CUSTOM_FIELDS = {
 			"dashboard_tab",
 			depends_on=f"eval:doc.country=='{UAE}'",
 		),
-		_field("uae_company_name_in_arabic", "Company Name in Arabic", "Data", "uae_tab"),
+		_field("uae_legal_name", "Name as per Trade Licence", "Data", "uae_tab"),
+		_field("uae_company_name_in_arabic", "Company Name in Arabic", "Data", "uae_legal_name"),
 		_field(
 			"uae_tax_group",
 			"Tax Group",

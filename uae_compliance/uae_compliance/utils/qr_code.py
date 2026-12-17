@@ -2,6 +2,7 @@ import frappe
 import pyqrcode
 from frappe.utils import fmt_money
 
+from uae_compliance.uae_compliance.utils.company import get_company_legal_name
 from uae_compliance.uae_compliance.utils.print_data import get_output_vat_amount
 from uae_compliance.uae_compliance.utils.tax_account import is_einvoicing_company
 
@@ -33,7 +34,7 @@ def get_tax_invoice_qr_code(doc) -> str | None:
 	)
 	payload = "\n".join(
 		[
-			f"Seller: {company}",
+			f"Seller: {get_company_legal_name(company)}",
 			f"TRN: {company_trn}",
 			f"Invoice: {doc.get('name') or ''}",
 			f"Date: {doc.get('posting_date') or ''}",
