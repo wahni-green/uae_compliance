@@ -23,7 +23,8 @@ def _anchor_transaction_tabs(custom_fields: dict) -> dict:
 	anchored = {}
 	for doctypes, fields in custom_fields.items():
 		for doctype in [doctypes] if isinstance(doctypes, str) else doctypes:
-			anchored[doctype] = [_anchor_tab(doctype, field) for field in fields]
+			# A doctype can appear under several keys (shared item-row fields plus its own).
+			anchored.setdefault(doctype, []).extend(_anchor_tab(doctype, field) for field in fields)
 
 	return anchored
 
