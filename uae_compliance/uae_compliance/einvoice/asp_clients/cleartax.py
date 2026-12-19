@@ -24,6 +24,7 @@ taxpayer."""
 import base64
 import hashlib
 import json
+from collections.abc import Iterator
 from datetime import date, timedelta
 
 import frappe
@@ -353,13 +354,14 @@ class ClearTaxASP(ASPClient):
 		status, detail = map_status(body["Status"], body.get("ReportingDetails"), body.get("ErrorDetails"))
 		return StatusResult(status=status, detail=detail, raw_response=frappe.as_json(body))
 
-	def fetch_inbound(self, known_references: set[str] | None = None) -> list[InboundDocument]:
+	def fetch_inbound(self, known_references: set[str] | None = None) -> Iterator[InboundDocument]:
 		"""The invoices received in the last `inbound_days` days that are not logged yet, each fetched by
-		its number for the lines and the seller's details. Only a document with a received status is logged."""
+		its number for the lines and the seller's details. Only a document with a received status is
+		logged. Each is fetched when the caller asks for the next, so that a caller which stops early
+		does not pay for the rest."""
 		known = known_references or set()
 		today = date.today()
 		start = today - timedelta(days=cint(self.config.extra.get("inbound_days")) or 30)
-		documents = []
 		for row in self._list("PURCHASE", start, today):
 			reference = row.get("DocumentId")
 			if not reference or reference in known or row.get("Status") not in RECEIVED_STATUSES:
@@ -374,9 +376,7 @@ class ClearTaxASP(ASPClient):
 				frappe.log_error(title=f"ClearTax inbound invoice failed: {reference}")
 				continue
 
-			documents.append(InboundDocument(provider_reference=reference, model=model))
-
-		return documents
+			yield InboundDocument(provider_reference=reference, model=model)
 
 	def _inbound_model(self, row: dict) -> dict:
 		"""A received invoice in the shape `inbound.parse_document` gives. The list carries the TINs;

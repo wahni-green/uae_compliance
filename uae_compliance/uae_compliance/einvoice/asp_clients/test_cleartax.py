@@ -427,7 +427,7 @@ class TestClearTax(EInvoiceTestCase):
 			],
 		}
 		with patch(REQUEST, side_effect=[reply(listing), reply(self.received("INV-1"))]) as request:
-			documents = self.provider.fetch_inbound(known_references={"known-1"})
+			documents = list(self.provider.fetch_inbound(known_references={"known-1"}))
 
 		self.assertEqual([d.provider_reference for d in documents], ["new-1"])
 		model = documents[0].model
@@ -453,7 +453,7 @@ class TestClearTax(EInvoiceTestCase):
 		other["accountingSupplierParty"]["party"]["endPointID"]["value"] = "1999999999"
 		listing = {"Success": "true", "Documents": [self.listed("INV-1", "new-1")]}
 		with patch(REQUEST, side_effect=[reply(listing), reply(other)]):
-			documents = self.provider.fetch_inbound()
+			documents = list(self.provider.fetch_inbound())
 
 		self.assertEqual(documents, [])
 
@@ -464,14 +464,14 @@ class TestClearTax(EInvoiceTestCase):
 		del anonymous["accountingSupplierParty"]["party"]["endPointID"]
 		listing = {"Success": "true", "Documents": [self.listed("INV-1", "new-1")]}
 		with patch(REQUEST, side_effect=[reply(listing), reply(anonymous)]):
-			self.assertEqual(self.provider.fetch_inbound(), [])
+			self.assertEqual(list(self.provider.fetch_inbound()), [])
 
 	def test_a_received_credit_note_is_a_credit_note(self):
 		frappe.cache().set_value(self.provider._token_key(), "tok")
 		self.inbound_window()
 		listing = {"Success": "true", "Documents": [self.listed("CN-1", "new-2")]}
 		with patch(REQUEST, side_effect=[reply(listing), reply(self.received("CN-1", type_code="381"))]):
-			documents = self.provider.fetch_inbound()
+			documents = list(self.provider.fetch_inbound())
 
 		self.assertEqual(documents[0].model["kind"], "CreditNote")
 
@@ -481,7 +481,7 @@ class TestClearTax(EInvoiceTestCase):
 		listing = {"Success": "true", "Documents": [self.listed("INV-1", "a"), self.listed("INV-2", "b")]}
 		answers = [reply(listing), reply({"ErrorDetails": []}, 404), reply(self.received("INV-2"))]
 		with patch(REQUEST, side_effect=answers):
-			documents = self.provider.fetch_inbound()
+			documents = list(self.provider.fetch_inbound())
 
 		self.assertEqual([d.provider_reference for d in documents], ["b"])
 

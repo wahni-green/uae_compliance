@@ -7,6 +7,7 @@ and talks to a provider only through this interface, with statuses normalized to
 uae_compliance.constants.einvoice."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 
@@ -83,10 +84,11 @@ class ASPClient(ABC):
 	def get_status(self, provider_reference: str) -> StatusResult:
 		"""The current normalized status of a submitted document."""
 
-	def fetch_inbound(self, known_references: set[str] | None = None) -> list[InboundDocument]:
+	def fetch_inbound(self, known_references: set[str] | None = None) -> Iterable[InboundDocument]:
 		"""Documents received for the company. `known_references` are the provider references already
-		logged, which an adapter can skip instead of fetching their details again. Not every provider
-		supports receiving."""
+		logged, which an adapter can skip instead of fetching their details again. The caller may
+		stop reading early, so an adapter that fetches each document's details should do it one at a
+		time (a generator). Not every provider supports receiving."""
 		return []
 
 	def validate_credentials(self) -> None:
