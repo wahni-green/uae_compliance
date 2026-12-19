@@ -406,7 +406,7 @@ class TestClearTax(EInvoiceTestCase):
 		"""A window of two days, which is one listing call."""
 		self.provider.config.extra = {"inbound_days": 1}
 
-	def listed(self, number, reference, status="Validated"):
+	def listed(self, number, reference, status="Received"):
 		return {
 			"DocumentId": reference,
 			"DocumentNumber": number,
@@ -415,7 +415,7 @@ class TestClearTax(EInvoiceTestCase):
 			"Status": status,
 		}
 
-	def test_inbound_skips_known_and_unvalidated_documents_and_reads_the_rest(self):
+	def test_inbound_skips_known_and_failed_documents_and_reads_the_rest(self):
 		frappe.cache().set_value(self.provider._token_key(), "tok")
 		self.inbound_window()
 		listing = {

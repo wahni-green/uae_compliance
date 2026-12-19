@@ -60,6 +60,8 @@ PROFILE_ID = "urn:peppol:bis:billing"
 # The listing refuses a range of more than seven days (its end date minus its start date).
 LIST_SPAN_DAYS = 6
 PAGE_SIZE = 100
+# The listed statuses of a purchase document that has reached the buyer; others (such as Failed) are not received.
+RECEIVED_STATUSES = ("Received", "Validated")
 # "Submission Request for same uniqueId ... is in progress": the number was sent before.
 ALREADY_SENT = "300118"
 REPORTED = "ACCEPTED"
@@ -350,14 +352,14 @@ class ClearTaxASP(ASPClient):
 
 	def fetch_inbound(self, known_references: set[str] | None = None) -> list[InboundDocument]:
 		"""The invoices received in the last `inbound_days` days that are not logged yet, each fetched by
-		its number for the lines and the seller's details. Only a validated document is received."""
+		its number for the lines and the seller's details. Only a document with a received status is logged."""
 		known = known_references or set()
 		today = date.today()
 		start = today - timedelta(days=cint(self.config.extra.get("inbound_days")) or 30)
 		documents = []
 		for row in self._list("PURCHASE", start, today):
 			reference = row.get("DocumentId")
-			if not reference or reference in known or row.get("Status") != "Validated":
+			if not reference or reference in known or row.get("Status") not in RECEIVED_STATUSES:
 				continue
 
 			try:
