@@ -91,18 +91,7 @@ def receive(company: str, commit: bool = False) -> int:
 	if not row:
 		return 0
 
-	known = set(
-		frappe.get_all(
-			LOG,
-			filters={
-				"direction": DIRECTION_INBOUND,
-				"company": company,
-				"provider": row.provider,
-				"environment": row.environment,
-			},
-			pluck="provider_reference",
-		)
-	)
+	known = _known_references(company, row)
 	received = 0
 	for document in get_client(company).fetch_inbound(known):
 		if document.provider_reference in known:
@@ -118,6 +107,37 @@ def receive(company: str, commit: bool = False) -> int:
 			break
 
 	return received
+
+
+def _known_references(company: str, row) -> set[str]:
+	return set(
+		frappe.get_all(
+			LOG,
+			filters={
+				"direction": DIRECTION_INBOUND,
+				"company": company,
+				"provider": row.provider,
+				"environment": row.environment,
+			},
+			pluck="provider_reference",
+		)
+	)
+
+
+def receive_pushed(company: str, document) -> bool:
+	"""Log a document the provider delivered to us, unless it is logged already. Returns whether it was
+	new. It takes the same lock as `receive_one_at_a_time`, as a delivery may arrive during a fetch."""
+	with filelock(f"uae_inbound_{scrub(company)}", timeout=300):
+		# Start a new transaction: under REPEATABLE READ the snapshot of this one may predate a delivery
+		# that was committed while we waited for the lock, and the check below would not see it.
+		frappe.db.commit()  # nosemgrep
+		row = get_company_setting(company)
+		if not row or document.provider_reference in _known_references(company, row):
+			return False
+
+		_log_document(company, document)
+		frappe.db.commit()  # nosemgrep
+		return True
 
 
 def receive_one_at_a_time(company: str) -> int:

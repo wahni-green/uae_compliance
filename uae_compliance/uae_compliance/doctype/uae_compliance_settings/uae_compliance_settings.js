@@ -3,14 +3,16 @@
 const EXTRA_CONFIG_TEMPLATES = {
 	ClearTax: { timeout: 60, inbound_days: 30 },
 	Microvista: { client_code: "CLIENT_CODE", version: "v1", timeout: 60, inbound_days: 30 },
+	KGRN: { timeout: 60 },
 	"Omega One": { timeout: 60, inbound_days: 30 },
 	Tronstride: { timeout: 60, inbound_days: 30 },
 	Mock: { behavior: "clear" },
 };
 
-// The module of each provider that takes webhooks: its receiver and its registration.
+// The module of each provider that takes webhooks: its receiver and, where it has one, its registration.
 const WEBHOOK_MODULES = {
 	"Omega One": "uae_compliance.uae_compliance.einvoice.asp_clients.omega_one_webhook",
+	KGRN: "uae_compliance.uae_compliance.einvoice.asp_clients.kgrn_webhook",
 	Tronstride: "uae_compliance.uae_compliance.einvoice.asp_clients.tronstride_webhook",
 };
 
@@ -29,7 +31,7 @@ frappe.ui.form.on("UAE Compliance Settings", {
 
 frappe.ui.form.on("UAE E-Invoice Company Setting", {
 	form_render(frm, cdt, cdn) {
-		// Where the provider is to call, as the server builds it in webhook_url().
+		// Where the provider is to call: this site, or the `webhook_base_url` of the Extra Configuration.
 		const row = locals[cdt][cdn];
 		const webhookModule = WEBHOOK_MODULES[row.provider];
 		if (!webhookModule) return;

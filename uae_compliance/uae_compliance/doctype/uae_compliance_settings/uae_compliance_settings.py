@@ -17,6 +17,11 @@ WEBHOOK_MODULES = {
 
 
 class UAEComplianceSettings(Document):
+	def before_validate(self):
+		# Frappe masks a Password field of a child row while it validates, so a token typed in is only
+		# known now. `on_update` needs it to tell a changed token from a saved one.
+		self._typed_secrets = {row.name for row in self.companies if _is_typed(row.client_secret)}
+
 	def validate(self):
 		self.validate_unique_vat_account_per_company()
 		self.validate_account_ownership()
@@ -139,6 +144,7 @@ class UAEComplianceSettings(Document):
 	def on_update(self):
 		frappe.clear_document_cache(self.doctype, self.name)
 		self.register_webhooks_in_background()
+		self.warn_about_registration()
 
 	def register_webhooks_in_background(self):
 		"""Register the webhook of each row that takes one and has none yet, once the save is committed.
@@ -170,6 +176,44 @@ class UAEComplianceSettings(Document):
 		module = frappe.get_module(WEBHOOK_MODULES[row.provider])
 		return module.webhook_url(row.name, extra).startswith("https://")
 
+	def warn_about_registration(self):
+		"""Ask each provider row that was added or changed whether its registered details are the
+		company's. A warning only: a provider that cannot be reached must not stop the settings from
+		being saved, so the check is not made for a row left as it was."""
+		from uae_compliance.uae_compliance.einvoice.registry import get_client
+
+		if frappe.flags.in_test or frappe.flags.in_install:
+			return
+
+		for row in self.companies:
+			if not row.enabled or not self._connection_changed(row):
+				continue
+
+			try:
+				problems = get_client(row.company).check_registration()
+			except Exception:
+				frappe.log_error(title=f"E-invoice registration check failed: {row.company}")
+				continue
+
+			for problem in problems:
+				frappe.msgprint(
+					problem, title=_("Check {0} Settings").format(row.provider), indicator="orange"
+				)
+
+	def _connection_changed(self, row) -> bool:
+		"""Whether the row is new, or what it connects with (provider, address, token) or its switch
+		has changed since the last save."""
+		before = self.get_doc_before_save()
+		saved = {r.name: r for r in before.companies} if before else {}
+		old = saved.get(row.name)
+		if not old or not old.enabled:
+			return True
+
+		return bool(
+			row.name in getattr(self, "_typed_secrets", ())
+			or any(row.get(f) != old.get(f) for f in ("company", "provider", "environment", "endpoint_url"))
+		)
+
 
 def register_webhook(setting: str, user: str) -> None:
 	"""The background job: register the row's webhook and tell `user` how it went, since the save they
@@ -190,3 +234,8 @@ def register_webhook(setting: str, user: str) -> None:
 		{"message": message, "title": _("Webhook for {0}").format(row.company), "indicator": indicator},
 		user=user,
 	)
+
+
+def _is_typed(secret: str | None) -> bool:
+	"""Whether a Password field holds a value typed in, not the asterisks shown for a saved one."""
+	return bool(secret) and secret != "*" * len(secret)

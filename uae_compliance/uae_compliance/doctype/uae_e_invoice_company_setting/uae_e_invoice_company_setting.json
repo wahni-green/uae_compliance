@@ -5,7 +5,7 @@
  "engine": "InnoDB",
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-14 00:00:00.000000",
+ "modified": "2026-12-15 12:30:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "owner": "Administrator",
@@ -54,7 +54,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Provider",
-   "options": "ClearTax\nMicrovista\nMock\nOmega One\nTronstride",
+   "options": "ClearTax\nKGRN\nMicrovista\nMock\nOmega One\nTronstride",
    "reqd": 1
   },
   {
@@ -99,7 +99,7 @@
    "fieldname": "webhooks_section",
    "fieldtype": "Section Break",
    "label": "Webhook",
-   "depends_on": "eval:['Omega One', 'Tronstride'].includes(doc.provider)"
+   "depends_on": "eval:['Omega One', 'KGRN', 'Tronstride'].includes(doc.provider)"
   },
   {
    "fieldname": "webhook_url",
@@ -120,7 +120,7 @@
    "fieldname": "register_webhook",
    "fieldtype": "Button",
    "label": "Register Webhook",
-   "depends_on": "eval:!doc.__islocal"
+   "depends_on": "eval:!doc.__islocal && ['Omega One', 'Tronstride'].includes(doc.provider)"
   }
  ]
 }

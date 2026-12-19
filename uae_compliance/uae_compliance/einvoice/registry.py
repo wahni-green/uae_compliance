@@ -71,6 +71,7 @@ def _load_adapters() -> None:
 	# Importing a module registers the adapters in it. New adapters are listed here.
 	from uae_compliance.uae_compliance.einvoice.asp_clients import (
 		cleartax,
+		kgrn,
 		microvista,
 		mock,
 		omega_one,

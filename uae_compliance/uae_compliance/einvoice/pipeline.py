@@ -391,7 +391,9 @@ def poll_log(log: str) -> None:
 		return
 
 	log.response = result.raw_response or log.response
-	_apply_result(log, result.status, result.detail)
+	# A poll with nothing new to say leaves the note the log has (why it was cleared, for one).
+	detail = result.detail or (None if result.status == log.status else "")
+	_apply_result(log, result.status, detail)
 
 	log.flags.ignore_permissions = True
 	log.save()

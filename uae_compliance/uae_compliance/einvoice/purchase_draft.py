@@ -33,7 +33,9 @@ def get_draft_defaults(log: str) -> dict:
 
 
 @frappe.whitelist()
-def create_purchase_invoice(log: str, supplier: str, items: str | list, taxes_and_charges: str | None = None) -> str:
+def create_purchase_invoice(
+	log: str, supplier: str, items: str | list, taxes_and_charges: str | None = None
+) -> str:
 	"""Make a draft Purchase Invoice of a received e-invoice and return its name. `items` are rows of
 	item_code, qty and rate."""
 	frappe.has_permission("Purchase Invoice", "create", throw=True)

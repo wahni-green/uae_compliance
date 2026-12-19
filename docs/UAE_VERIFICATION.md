@@ -153,3 +153,13 @@ Source: the FTA's consolidated Executive Regulation of September 2026, which foo
 **Open points**
 - The Ministerial Decision on the cash payment amount: watch the Ministry of Finance and FTA sites and enter the amount in UAE Compliance Settings when it is published. The rule counts the supply's value, not the cash part, and a payment intended in cash is marked by the user; confirm the reading with an adviser.
 - Confirm with an adviser how the composite supply rule applies to a given bundle (software licence, support and hosting) and which component is principal.
+
+## 10. KGRN (read 2026-12-09, from KGRN's own documents; nothing run against UAT)
+
+Source: KGRN's integration pack, kept locally in `asp/kgrn/` (not committed): the outbound API v2 reference, the AP delivery reference, the field reference (217 fields) and sample requests. Plan and status: [Phase 11](todo/phase-11-kgrn-adapter.md).
+
+- [x] Send: `POST /api/v2/external/outbound/invoice` with a Bearer token per entity; the answer is synchronous; `ReferenceNumber` is the idempotency key.
+- [x] Receive: KGRN calls our endpoint; the invoice is the body and the delivery is in `X-KGRN-*` headers.
+- [ ] Status: no call is documented to read a status by `recordId` (the pack mentions a "read API"), nor an outbound webhook, a token check, or a list of received invoices. Asked of KGRN: not yet.
+- [ ] Payment means: the adapter sends code `1`. KGRN treats any code other than the card and direct debit codes as a credit transfer and may then want an account number.
+- [ ] Deemed supply: the Access Point answers `BYPASSED` and KGRN stores the invoice as rejected, while counting it against the quota. KGRN has this open.
