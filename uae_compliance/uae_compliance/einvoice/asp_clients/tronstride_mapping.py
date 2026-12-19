@@ -17,6 +17,7 @@ from uae_compliance.uae_compliance.constants.einvoice import (
 )
 from uae_compliance.uae_compliance.constants.pint_ae import (
 	ENDPOINT_BUYER_NOT_ON_NETWORK,
+	ENDPOINT_DEEMED_SUPPLY,
 	ENDPOINT_EXPORT,
 	ENDPOINT_SCHEME,
 	LEGAL_REGISTRATION_TYPES,
@@ -26,7 +27,7 @@ TOLERANCE = 0.01
 # Entries Tronstride lets a new submission overwrite or edit; any other status is past that point.
 EDITABLE_STATUSES = ("DRAFT", "VALIDATION_FAILED", "REJECTED", "TRANSMISSION_FAILED")
 # Buyer endpoints that stand for "no buyer on the network": Tronstride routes those itself.
-PLACEHOLDER_ENDPOINTS = (ENDPOINT_BUYER_NOT_ON_NETWORK, ENDPOINT_EXPORT)
+PLACEHOLDER_ENDPOINTS = (ENDPOINT_BUYER_NOT_ON_NETWORK, ENDPOINT_EXPORT, ENDPOINT_DEEMED_SUPPLY)
 
 
 def invoice_payload(model: dict, company_id: int, environment: str) -> dict:

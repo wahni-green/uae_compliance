@@ -297,6 +297,13 @@ class TestCasesAgainstTheOfficialRules(CasesTestCase):
 	def test_deemed_supply(self):
 		self.assertEqual(self.failures(self.invoice(uae_is_deemed_supply=1)), [])
 
+	def test_deemed_supply_buyer_uses_the_deemed_supply_endpoint(self):
+		root = etree.fromstring(build_xml(self.invoice(uae_is_deemed_supply=1))[0])
+		endpoint = root.xpath(
+			"//cac:AccountingCustomerParty/cac:Party/cbc:EndpointID/text()", namespaces=NAMESPACES
+		)
+		self.assertEqual(endpoint, ["9900000097"])
+
 	def test_ecommerce_supply(self):
 		self.assertEqual(self.failures(self.invoice(uae_is_ecommerce_supply=1)), [])
 

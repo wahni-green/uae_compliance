@@ -22,6 +22,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 	CUSTOMIZATION_ID,
 	EMIRATE_SUBDIVISIONS,
 	ENDPOINT_BUYER_NOT_ON_NETWORK,
+	ENDPOINT_DEEMED_SUPPLY,
 	ENDPOINT_EXPORT,
 	ENDPOINT_SCHEME,
 	FLAG_AGENT_BILLING,
@@ -634,10 +635,14 @@ class PintAEBuilder:
 			as_dict=True,
 		)
 		address = self._address(doc.get("customer_address"))
-		# A buyer that is not on the network yet, or abroad, uses a predefined endpoint.
-		endpoint = customer.uae_tin or (
-			ENDPOINT_EXPORT if address.get("country") not in (None, "AE") else ENDPOINT_BUYER_NOT_ON_NETWORK
-		)
+		# A deemed supply always uses its own predefined endpoint. A buyer that is not on the network
+		# yet, or abroad, uses another one.
+		if self._is_deemed_supply:
+			endpoint = ENDPOINT_DEEMED_SUPPLY
+		else:
+			endpoint = customer.uae_tin or (
+				ENDPOINT_EXPORT if address.get("country") not in (None, "AE") else ENDPOINT_BUYER_NOT_ON_NETWORK
+			)
 		buyer = {
 			"endpoint": endpoint,
 			"name": customer.customer_name,
