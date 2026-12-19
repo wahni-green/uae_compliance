@@ -292,12 +292,12 @@ def run_matching(company: str, from_date: str, to_date: str) -> dict:
 
 	pairs = match_pairs(received, books, STORED_RULES)
 	for r, b, status in pairs:
-		_set_link(r["name"], b["name"], status)
+		set_link(r["name"], b["name"], status)
 
 	return {"matched": len(pairs), "received": len(received), "books": len(books)}
 
 
-def _set_link(log: str, invoice: str, status: str) -> None:
+def set_link(log: str, invoice: str, status: str) -> None:
 	frappe.db.set_value(
 		LOG,
 		log,
@@ -327,7 +327,7 @@ def link_documents(log: str, invoice: str) -> None:
 	for other in frappe.get_all(LOG, filters={"link_name": invoice}, pluck="name"):
 		unlink_documents([other])
 
-	_set_link(log, invoice, MATCH_MANUAL)
+	set_link(log, invoice, MATCH_MANUAL)
 
 
 @frappe.whitelist()

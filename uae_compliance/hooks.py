@@ -298,6 +298,7 @@ doc_events = {
 	},
 	"Purchase Invoice": {
 		"validate": "uae_compliance.uae_compliance.overrides.purchase_invoice.validate",
+		"on_submit": "uae_compliance.uae_compliance.einvoice.purchase_draft.link_on_submit",
 		"on_cancel": "uae_compliance.uae_compliance.einvoice.reconciliation.release_cancelled_invoice",
 	},
 	("Customer", "Supplier"): {

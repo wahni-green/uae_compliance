@@ -11,4 +11,6 @@ Modelled on India Compliance's purchase reconciliation: the supplier-side record
 - [x] Report **UAE Purchase Reconciliation** with Run Matching and the actions, and an Excel export from the report
 - [x] Tests (matching rules, tolerance, actions, report rows, non-UAE company)
 - [x] Warning on the UAE VAT Return (when generated and before filing) when Purchase Invoices of the period carry input VAT and have no matching received e-invoice; only for companies that receive e-invoices, and ignored invoices are left out. A warning only, filing is not blocked
-- Skipped for now (decided): creating a Purchase Invoice from a received document, upload of supplier data, scheduled matching
+- [x] Create Purchase Invoice from an Only Received row: a dialog for the items, a draft that carries `uae_received_einvoice` and is linked to the e-invoice on submit
+- [ ] Later: fill the dialog's items from the lines of the e-invoice (needs the lines kept on the log; only Tronstride's XML has them today)
+- Skipped for now (decided): upload of supplier data, scheduled matching

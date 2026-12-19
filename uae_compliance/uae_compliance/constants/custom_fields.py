@@ -542,6 +542,15 @@ CUSTOM_FIELDS = {
 			read_only=1,
 			no_copy=1,
 		),
+		_field(
+			"uae_received_einvoice",
+			"Received E-Invoice",
+			"Link",
+			"uae_reconciliation_status",
+			options="UAE E-Invoice Log",
+			read_only=1,
+			no_copy=1,
+		),
 	],
 	"Sales Invoice Item": [
 		_field(
