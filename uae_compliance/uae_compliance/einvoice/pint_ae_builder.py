@@ -647,7 +647,9 @@ class PintAEBuilder:
 			endpoint = ENDPOINT_DEEMED_SUPPLY
 		else:
 			endpoint = customer.uae_tin or (
-				ENDPOINT_EXPORT if address.get("country") not in (None, "AE") else ENDPOINT_BUYER_NOT_ON_NETWORK
+				ENDPOINT_EXPORT
+				if address.get("country") not in (None, "AE")
+				else ENDPOINT_BUYER_NOT_ON_NETWORK
 			)
 		buyer = {
 			"endpoint": endpoint,

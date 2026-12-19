@@ -99,8 +99,7 @@ frappe.query_reports["UAE Purchase Reconciliation"] = {
 			__("Create Purchase Invoice"),
 			() => {
 				const rows = selected().filter((r) => r.received && !r.invoice);
-				if (rows.length !== 1)
-					return frappe.msgprint(__("Select one Only Received row."));
+				if (rows.length !== 1) return frappe.msgprint(__("Select one Only Received row."));
 				open_purchase_invoice_dialog(rows[0].received, refresh);
 			},
 			__("Actions")
@@ -274,7 +273,9 @@ function show_dialog(log, defaults, done) {
 
 			if (items_differ(values.items, defaults)) {
 				frappe.confirm(
-					__("The items do not add up to the taxable amount of the e-invoice. Create it anyway?"),
+					__(
+						"The items do not add up to the taxable amount of the e-invoice. Create it anyway?"
+					),
 					create
 				);
 			} else {
@@ -314,6 +315,9 @@ function open_in_new_tab(name) {
 	const url = frappe.urllib.get_full_url(`/app/purchase-invoice/${encodeURIComponent(name)}`);
 	// Browsers may block a tab opened after a server call; then the link is shown instead.
 	if (!window.open(url, "_blank")) {
-		frappe.msgprint(`<a href="${url}" target="_blank">${name}</a>`, __("Draft Purchase Invoice Created"));
+		frappe.msgprint(
+			`<a href="${url}" target="_blank">${name}</a>`,
+			__("Draft Purchase Invoice Created")
+		);
 	}
 }

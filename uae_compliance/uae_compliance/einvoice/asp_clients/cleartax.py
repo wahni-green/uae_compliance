@@ -493,7 +493,9 @@ def _party(details: dict) -> dict:
 			company_id["schemeAgencyName"] = details["passport_country"]
 
 	identification = (
-		{"partyIdentification": [{"id": {"value": details["identifier"]}}]} if details.get("identifier") else {}
+		{"partyIdentification": [{"id": {"value": details["identifier"]}}]}
+		if details.get("identifier")
+		else {}
 	)
 	return {
 		"party": {
