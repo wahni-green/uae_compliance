@@ -51,7 +51,6 @@ class TestInbound(PipelineTestCase):
 		self.assertRaises(ValueError, inbound.parse_document, b"<Invoice")
 
 	def test_a_document_delivered_as_a_model_is_logged(self):
-
 		model = {
 			"kind": "Invoice",
 			"type_code": "380",
@@ -81,7 +80,6 @@ class TestInbound(PipelineTestCase):
 		self.assertEqual(json.loads(log.payload)["seller_name"], "Model Seller")
 
 	def test_references_already_logged_are_passed_to_the_provider(self):
-
 		enable_einvoicing(self.company)
 		seen = []
 
@@ -271,7 +269,6 @@ class TestInbound(PipelineTestCase):
 			return inbound.receive(self.company)
 
 	def test_a_bad_date_is_logged_as_invalid_without_stopping_the_others(self):
-
 		received = self._receive_models(
 			[
 				InboundDocument("BADDATE-1", model=self._model(issue_date="2026-99-99")),
@@ -288,7 +285,6 @@ class TestInbound(PipelineTestCase):
 		)
 
 	def test_a_model_missing_keys_is_logged_as_invalid(self):
-
 		model = self._model()
 		del model["seller_name"]
 		self._receive_models([InboundDocument("PARTIAL-1", model=model)])
@@ -306,7 +302,6 @@ class TestInbound(PipelineTestCase):
 		self.assertRaises(frappe.ValidationError, log.delete)
 
 	def test_a_reference_repeated_in_one_response_is_logged_once(self):
-
 		received = self._receive_models(
 			[InboundDocument("DUP-1", model=self._model()), InboundDocument("DUP-1", model=self._model())]
 		)
@@ -315,7 +310,6 @@ class TestInbound(PipelineTestCase):
 		self.assertEqual(frappe.db.count("UAE E-Invoice Log", {"provider_reference": "DUP-1"}), 1)
 
 	def test_references_of_another_environment_do_not_hide_new_documents(self):
-
 		self._receive_models([InboundDocument("ENV-1", model=self._model())])
 		frappe.db.set_value("UAE E-Invoice Log", {"provider_reference": "ENV-1"}, "environment", "Production")
 
