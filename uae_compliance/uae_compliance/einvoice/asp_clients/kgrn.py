@@ -111,13 +111,13 @@ class KgrnASP(ASPClient):
 		company = frappe.db.get_value("Company", self.config.company, ["uae_tin", "uae_trn"], as_dict=True)
 		problems = []
 		registered = (entity.get("peppolSenderId") or "").partition(":")[2]
-		if registered and _digits(registered) != _digits(company.uae_tin):
+		if registered and digits(registered) != digits(company.uae_tin):
 			problems.append(
 				_(
 					"KGRN has {0} registered as the Peppol ID, but the TIN of {1} is {2}. KGRN refuses invoices from a different seller address."
 				).format(entity["peppolSenderId"], self.config.company, company.uae_tin or _("empty"))
 			)
-		if entity.get("trn") and _digits(entity["trn"]) != _digits(company.uae_trn):
+		if entity.get("trn") and digits(entity["trn"]) != digits(company.uae_trn):
 			problems.append(
 				_("KGRN has the TRN {0} for this token, but the TRN of {1} is {2}.").format(
 					entity["trn"], self.config.company, company.uae_trn or _("empty")
@@ -263,7 +263,7 @@ class KgrnASP(ASPClient):
 		return body
 
 
-def _digits(value: str | None) -> str:
+def digits(value: str | None) -> str:
 	"""A TIN or TRN without the spaces or dashes it may be written with."""
 	return "".join(c for c in (value or "") if c.isalnum())
 

@@ -13,6 +13,7 @@ from frappe import _
 from frappe.utils.password import get_decrypted_password
 
 from uae_compliance.uae_compliance.einvoice.asp_client import InboundDocument
+from uae_compliance.uae_compliance.einvoice.asp_clients.kgrn import digits
 from uae_compliance.uae_compliance.einvoice.asp_clients.kgrn_inbound_mapping import inbound_model
 
 SETTING = "UAE E-Invoice Company Setting"
@@ -61,7 +62,8 @@ def receive(setting: str | None = None):
 		return {"status": "not an invoice"}
 
 	trn = frappe.db.get_value("Company", row.company, "uae_trn")
-	if headers["x-kgrn-entity-trn"] and trn and headers["x-kgrn-entity-trn"] != trn:
+	# Compared as the company's check does: a TRN may be stored with spaces or dashes.
+	if headers["x-kgrn-entity-trn"] and trn and digits(headers["x-kgrn-entity-trn"]) != digits(trn):
 		# Answered with a failure on purpose: KGRN shows it, where a silent 2xx would lose the invoice.
 		frappe.local.response["http_status_code"] = 422
 		return {"status": _("The delivery is for TRN {0}, not {1}").format(headers["x-kgrn-entity-trn"], trn)}

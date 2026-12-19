@@ -163,6 +163,12 @@ class TestReceiver(FrappeTestCase):
 		self.assertEqual(frappe.local.response["http_status_code"], 400)
 		self.queued.assert_not_called()
 
+	def test_a_trn_written_with_dashes_is_the_same_entity(self):
+		self.call(trn="1010-1010-1100003")
+
+		self.assertEqual(self.answer, {"status": "ok"})
+		self.queued.assert_called_once()
+
 	def test_a_delivery_for_another_entity_fails_so_that_kgrn_shows_it(self):
 		self.call(trn="100000000000999")
 
