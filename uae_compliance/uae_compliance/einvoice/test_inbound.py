@@ -353,6 +353,19 @@ class TestInbound(PipelineTestCase):
 
 
 class TestInboundOneAtATime(PipelineTestCase):
+	def test_companies_on_one_provider_account_share_a_lock(self):
+		enable_einvoicing(self.company)
+		settings = frappe.get_doc("UAE Compliance Settings")
+		row = settings.companies[0]
+		twin = settings.append("companies", {**row.as_dict(), "company": "Another Company", "name": None})
+		twin.idx = 2
+		frappe.clear_document_cache("UAE Compliance Settings", "UAE Compliance Settings")
+		with patch.object(inbound, "get_company_setting", side_effect=[row, twin]):
+			self.assertEqual(inbound._account_lock(self.company), inbound._account_lock("Another Company"))
+
+		with patch.object(inbound, "get_company_setting", return_value=None):
+			self.assertNotEqual(inbound._account_lock("A"), inbound._account_lock("B"))
+
 	def test_a_run_commits_before_the_company_is_free_for_the_next(self):
 		order = []
 		with (
@@ -365,4 +378,4 @@ class TestInboundOneAtATime(PipelineTestCase):
 
 		self.assertEqual(received, 2)
 		self.assertEqual(order, ["fetch", "commit", "release"])
-		self.assertIn(self.company.lower().replace(" ", "_"), lock.call_args.args[0])
+		self.assertEqual(lock.call_args.args[0], inbound._account_lock(self.company))

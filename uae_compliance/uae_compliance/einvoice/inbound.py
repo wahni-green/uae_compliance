@@ -121,13 +121,22 @@ def receive(company: str, commit: bool = False) -> int:
 
 
 def receive_one_at_a_time(company: str) -> int:
-	"""`receive`, with no other run for the company at the same time. A webhook's job and the scheduler
-	can both fetch, and neither sees what the other has not committed, so one run commits before the
-	next may start; otherwise both log the same document."""
-	with filelock(f"uae_inbound_{scrub(company)}", timeout=300):
+	"""`receive`, with no other run for the provider account at the same time. A webhook's job and the
+	scheduler can both fetch, and neither sees what the other has not committed, so one run commits
+	before the next may start; otherwise both log the same document. Companies on one account also
+	take turns, as they share the provider's token and a new token revokes the old one."""
+	with filelock(_account_lock(company), timeout=300):
 		received = receive(company, commit=True)
 		frappe.db.commit()  # nosemgrep
 		return received
+
+
+def _account_lock(company: str) -> str:
+	row = get_company_setting(company)
+	if not row:
+		return f"uae_inbound_{scrub(company)}"
+
+	return "uae_inbound_" + scrub(f"{row.provider}_{row.environment}_{row.endpoint_url or ''}")
 
 
 def _read_details(document) -> dict:
