@@ -53,6 +53,7 @@ from uae_compliance.uae_compliance.einvoice.asp_client import (
 )
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
+from uae_compliance.uae_compliance.utils.secrets import SecretHeaders
 
 SCHEMA = "CLEAR_UNIFIED_SCHEMA"
 CUSTOMIZATION_ID = "urn:peppol:pint:billing-1@ae-1"
@@ -116,7 +117,7 @@ class ClearTaxASP(ASPClient):
 		response = self._send(
 			"GET",
 			"/integration/v1/authz/token",
-			headers={"x-clear-client-secret": self.config.client_secret},
+			headers=SecretHeaders({"x-clear-client-secret": self.config.client_secret}),
 		)
 		body = self._json(response)
 		token = body.get("access_token") or body.get("access-token")
@@ -132,12 +133,14 @@ class ClearTaxASP(ASPClient):
 		return token
 
 	def _headers(self, token: str) -> dict:
-		headers = {
-			"x-cleartax-auth-token": token,
-			"x-clear-tin": self.taxpayer_tin,
-			"x-clear-country-code": "AE",
-			"Content-Type": "application/json",
-		}
+		headers = SecretHeaders(
+			{
+				"x-cleartax-auth-token": token,
+				"x-clear-tin": self.taxpayer_tin,
+				"x-clear-country-code": "AE",
+				"Content-Type": "application/json",
+			}
+		)
 		if self.config.extra.get("trn"):
 			headers["x-clear-trn"] = str(self.config.extra["trn"])
 		if self.config.extra.get("branch"):

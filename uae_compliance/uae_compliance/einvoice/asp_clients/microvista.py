@@ -47,6 +47,7 @@ from uae_compliance.uae_compliance.einvoice.asp_client import (
 )
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
+from uae_compliance.uae_compliance.utils.secrets import SecretHeaders
 
 # The token lasts 360 seconds; it is renewed a minute early.
 TOKEN_TTL = 300
@@ -123,12 +124,14 @@ class MicrovistaASP(ASPClient):
 		return token
 
 	def _headers(self, token: str | None) -> dict:
-		headers = {
-			"x-apiSecret": self.config.client_id,
-			"x-secretKey": self.config.client_secret,
-			"x-clientCode": self.config.extra.get("client_code", ""),
-			"Content-Type": "application/json",
-		}
+		headers = SecretHeaders(
+			{
+				"x-apiSecret": self.config.client_id,
+				"x-secretKey": self.config.client_secret,
+				"x-clientCode": self.config.extra.get("client_code", ""),
+				"Content-Type": "application/json",
+			}
+		)
 		if token:
 			headers["Authorization"] = f"Bearer {token}"
 

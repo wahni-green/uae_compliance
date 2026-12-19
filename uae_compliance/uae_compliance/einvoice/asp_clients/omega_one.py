@@ -43,6 +43,7 @@ from uae_compliance.uae_compliance.einvoice.asp_client import (
 from uae_compliance.uae_compliance.einvoice.asp_clients import omega_one_mapping as mapping
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
+from uae_compliance.uae_compliance.utils.secrets import SecretHeaders
 
 PAGE_SIZE = 50  # the most Omega One allows: a larger limit is refused with 400
 INVOICES = "sales-invoices"
@@ -252,7 +253,7 @@ class OmegaOneASP(ASPClient):
 	def _request(self, method: str, path: str, key: str | None = None, **kwargs) -> dict:
 		"""One call that returns the parsed body. Timeouts, throttling and server errors are transient,
 		so they raise errors the pipeline retries; other refusals are final."""
-		headers = {"X-Omega-Key": self.config.client_secret}
+		headers = SecretHeaders({"X-Omega-Key": self.config.client_secret})
 		if key:
 			# Omega One wants a UUID; the same text always gives the same one.
 			headers["Idempotency-Key"] = str(uuid.uuid5(uuid.NAMESPACE_URL, key))

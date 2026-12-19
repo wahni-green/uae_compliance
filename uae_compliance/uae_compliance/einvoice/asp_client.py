@@ -17,8 +17,8 @@ class ProviderConfig:
 	company: str
 	environment: str
 	endpoint_url: str = ""
-	client_id: str = ""
-	client_secret: str = ""
+	client_id: str = field(default="", repr=False)
+	client_secret: str = field(default="", repr=False)
 	extra: dict = field(default_factory=dict)
 
 

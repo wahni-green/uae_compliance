@@ -38,6 +38,7 @@ from uae_compliance.uae_compliance.einvoice.asp_clients import tronstride_mappin
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
 from uae_compliance.uae_compliance.einvoice.pint_ae_builder import ROOTS
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
+from uae_compliance.uae_compliance.utils.secrets import SecretHeaders
 
 PAGE_SIZE = 200
 ENVIRONMENTS = {"Sandbox": "SANDBOX", "Production": "LIVE"}
@@ -263,7 +264,7 @@ class TronstrideASP(ASPClient):
 		return response.content
 
 	def _send(self, method: str, path: str, **kwargs):
-		headers = {"X-API-KEY": self.config.client_secret}
+		headers = SecretHeaders({"X-API-KEY": self.config.client_secret})
 		url = f"{self.config.endpoint_url.rstrip('/')}{path}"
 		try:
 			return requests.request(method, url, headers=headers, timeout=self.timeout, **kwargs)
