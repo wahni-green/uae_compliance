@@ -144,6 +144,17 @@ def _check_parties(xml) -> list[str]:
 		if not trn and (not is_buyer or (is_domestic and not legal_id)):
 			errors.append(_("The {0} has no VAT registration number (TRN).").format(label))
 
+		# Rule ibr-135-ae: a buyer without a TIN of its own gives a buyer identifier or a TRN, unless
+		# the document is an export.
+		if (
+			is_buyer
+			and not re.fullmatch(PINT_TIN_PATTERN, endpoint)
+			and not re.fullmatch(r"[01]{7}1", _text(xml, "cbc:ProfileExecutionID"))
+			and not trn
+			and not _text(xml, f"{base}/cac:PartyIdentification/cbc:ID")
+		):
+			errors.append(_("The buyer needs a TIN, a TRN or a legal registration identifier."))
+
 		if not _text(xml, f"{base}/cac:PartyLegalEntity/cbc:RegistrationName"):
 			errors.append(_("The {0} has no legal name.").format(label))
 

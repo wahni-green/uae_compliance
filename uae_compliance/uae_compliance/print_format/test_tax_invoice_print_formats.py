@@ -222,13 +222,22 @@ class TestTaxCreditNote(FrappeTestCase):
 		doc.insert()
 		return doc
 
-	def test_reason_is_required_to_submit_a_return(self):
+	def _enable_einvoicing(self):
+		previous = enable_einvoicing(self.company)
+		self.addCleanup(disable_einvoicing, self.company, previous)
+
+	def test_reason_is_required_to_submit_an_e_invoiced_return(self):
+		self._enable_einvoicing()
 		doc = self._return(reason="")
-		self.assertRaises(frappe.ValidationError, doc.submit)
+		self.assertRaisesRegex(frappe.ValidationError, "Reason for Credit Note is required", doc.submit)
 
 	def test_a_blank_reason_does_not_count(self):
+		self._enable_einvoicing()
 		doc = self._return(reason="   ")
-		self.assertRaises(frappe.ValidationError, doc.submit)
+		self.assertRaisesRegex(frappe.ValidationError, "Reason for Credit Note is required", doc.submit)
+
+	def test_a_return_without_e_invoicing_needs_no_reason(self):
+		self._return(reason="").submit()
 
 	def test_credit_note_values(self):
 		doc = self._return()

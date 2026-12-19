@@ -189,6 +189,16 @@ class TestTransactionFlags(CasesTestCase):
 		doc = self.invoice(uae_is_continuous_supply=1)
 		self.assertEqual(_text(self.xml(doc), "cbc:ProfileExecutionID"), "00001000")
 
+	def test_the_seller_is_registered_under_the_trade_licence_name(self):
+		frappe.db.set_value("Company", self.company, "uae_legal_name", "Licensed Name LLC")
+		frappe.clear_cache(doctype="Company")
+		xml = self.xml(self.invoice())
+
+		self.assertEqual(
+			_text(xml, "cac:AccountingSupplierParty/cac:Party/cac:PartyLegalEntity/cbc:RegistrationName"),
+			"Licensed Name LLC",
+		)
+
 	def test_a_disclosed_agent_names_the_principal(self):
 		doc = self.invoice(uae_is_agent_billing=1, uae_principal_trn="100987654300003")
 		xml = self.xml(doc)
@@ -286,6 +296,13 @@ class TestCasesAgainstTheOfficialRules(CasesTestCase):
 
 	def test_deemed_supply(self):
 		self.assertEqual(self.failures(self.invoice(uae_is_deemed_supply=1)), [])
+
+	def test_deemed_supply_buyer_uses_the_deemed_supply_endpoint(self):
+		root = etree.fromstring(build_xml(self.invoice(uae_is_deemed_supply=1))[0])
+		endpoint = root.xpath(
+			"//cac:AccountingCustomerParty/cac:Party/cbc:EndpointID/text()", namespaces=NAMESPACES
+		)
+		self.assertEqual(endpoint, ["9900000097"])
 
 	def test_ecommerce_supply(self):
 		self.assertEqual(self.failures(self.invoice(uae_is_ecommerce_supply=1)), [])

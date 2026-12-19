@@ -24,6 +24,7 @@ taxpayer."""
 import base64
 import hashlib
 import json
+from collections.abc import Iterator
 from datetime import date, timedelta
 
 import frappe
@@ -53,6 +54,7 @@ from uae_compliance.uae_compliance.einvoice.asp_client import (
 )
 from uae_compliance.uae_compliance.einvoice.exceptions import ProviderRejectedError
 from uae_compliance.uae_compliance.einvoice.registry import register_provider
+from uae_compliance.uae_compliance.utils.secrets import SecretHeaders
 
 SCHEMA = "CLEAR_UNIFIED_SCHEMA"
 CUSTOMIZATION_ID = "urn:peppol:pint:billing-1@ae-1"
@@ -60,6 +62,8 @@ PROFILE_ID = "urn:peppol:bis:billing"
 # The listing refuses a range of more than seven days (its end date minus its start date).
 LIST_SPAN_DAYS = 6
 PAGE_SIZE = 100
+# The listed statuses of a purchase document that has reached the buyer; others (such as Failed) are not received.
+RECEIVED_STATUSES = ("Received", "Validated")
 # "Submission Request for same uniqueId ... is in progress": the number was sent before.
 ALREADY_SENT = "300118"
 REPORTED = "ACCEPTED"
@@ -114,7 +118,7 @@ class ClearTaxASP(ASPClient):
 		response = self._send(
 			"GET",
 			"/integration/v1/authz/token",
-			headers={"x-clear-client-secret": self.config.client_secret},
+			headers=SecretHeaders({"x-clear-client-secret": self.config.client_secret}),
 		)
 		body = self._json(response)
 		token = body.get("access_token") or body.get("access-token")
@@ -130,12 +134,14 @@ class ClearTaxASP(ASPClient):
 		return token
 
 	def _headers(self, token: str) -> dict:
-		headers = {
-			"x-cleartax-auth-token": token,
-			"x-clear-tin": self.taxpayer_tin,
-			"x-clear-country-code": "AE",
-			"Content-Type": "application/json",
-		}
+		headers = SecretHeaders(
+			{
+				"x-cleartax-auth-token": token,
+				"x-clear-tin": self.taxpayer_tin,
+				"x-clear-country-code": "AE",
+				"Content-Type": "application/json",
+			}
+		)
 		if self.config.extra.get("trn"):
 			headers["x-clear-trn"] = str(self.config.extra["trn"])
 		if self.config.extra.get("branch"):
@@ -348,16 +354,17 @@ class ClearTaxASP(ASPClient):
 		status, detail = map_status(body["Status"], body.get("ReportingDetails"), body.get("ErrorDetails"))
 		return StatusResult(status=status, detail=detail, raw_response=frappe.as_json(body))
 
-	def fetch_inbound(self, known_references: set[str] | None = None) -> list[InboundDocument]:
+	def fetch_inbound(self, known_references: set[str] | None = None) -> Iterator[InboundDocument]:
 		"""The invoices received in the last `inbound_days` days that are not logged yet, each fetched by
-		its number for the lines and the seller's details. Only a validated document is received."""
+		its number for the lines and the seller's details. Only a document with a received status is
+		logged. Each is fetched when the caller asks for the next, so that a caller which stops early
+		does not pay for the rest."""
 		known = known_references or set()
 		today = date.today()
 		start = today - timedelta(days=cint(self.config.extra.get("inbound_days")) or 30)
-		documents = []
 		for row in self._list("PURCHASE", start, today):
 			reference = row.get("DocumentId")
-			if not reference or reference in known or row.get("Status") != "Validated":
+			if not reference or reference in known or row.get("Status") not in RECEIVED_STATUSES:
 				continue
 
 			try:
@@ -369,9 +376,7 @@ class ClearTaxASP(ASPClient):
 				frappe.log_error(title=f"ClearTax inbound invoice failed: {reference}")
 				continue
 
-			documents.append(InboundDocument(provider_reference=reference, model=model))
-
-		return documents
+			yield InboundDocument(provider_reference=reference, model=model)
 
 	def _inbound_model(self, row: dict) -> dict:
 		"""A received invoice in the shape `inbound.parse_document` gives. The list carries the TINs;
@@ -487,9 +492,13 @@ def _party(details: dict) -> dict:
 		elif agency == "PAS" and details.get("passport_country"):
 			company_id["schemeAgencyName"] = details["passport_country"]
 
+	identification = (
+		{"partyIdentification": [{"id": {"value": details["identifier"]}}]} if details.get("identifier") else {}
+	)
 	return {
 		"party": {
 			"endPointID": {"schemeID": ENDPOINT_SCHEME, "value": details["endpoint"]},
+			**identification,
 			"postalAddress": _address(details["address"]),
 			"partyTaxScheme": [{"companyID": details["trn"], "taxScheme": _tax_scheme()}],
 			"partyLegalEntity": {

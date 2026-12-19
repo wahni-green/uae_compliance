@@ -354,3 +354,93 @@ class TestCustomerAddressRequired(FrappeTestCase):
 		credit_note = make_return_doc("Sales Invoice", invoice.name)
 		credit_note.uae_credit_note_reason = "Returned"
 		credit_note.insert().submit()
+
+
+class TestOriginalInvoice(FrappeTestCase):
+	"""The invoice a credit note credits: `return_against`, or else one chosen on the credit note, as
+	a credit note made from a returned Delivery Note has no `return_against`."""
+
+	def setUp(self):
+		self.company = get_uae_test_company()
+		configure_vat_settings(self.company)
+		make_item("_Test Std Item")
+		self.customer = make_customer("_Test UAE Customer")
+		self.other_customer = make_customer("_Test UAE Other Customer")
+		self.original = self.submit_invoice(self.customer)
+
+	def submit_invoice(self, customer):
+		doc = make_sales_invoice(
+			[{"item_code": "_Test Std Item"}], customer=customer.name, uae_emirate="Dubai"
+		)
+		doc.customer_address = get_customer_address(customer.name)
+		return doc.insert().submit()
+
+	def credit_note(self, against=None, chosen=None):
+		doc = make_return_doc("Sales Invoice", self.original.name)
+		doc.uae_emirate = "Dubai"
+		doc.uae_credit_note_reason = "Returned"
+		if not against:
+			doc.return_against = None
+		doc.uae_original_invoice = chosen
+		return doc
+
+	def enable_einvoicing(self):
+		previous = enable_einvoicing(self.company)
+		self.addCleanup(disable_einvoicing, self.company, previous)
+
+	def test_it_is_copied_from_the_return_against_invoice(self):
+		doc = self.credit_note(against=True).insert()
+		self.assertEqual(doc.uae_original_invoice, self.original.name)
+
+	def test_return_against_wins_over_a_chosen_invoice(self):
+		other = self.submit_invoice(self.customer)
+		doc = self.credit_note(against=True, chosen=other.name).insert()
+		self.assertEqual(doc.uae_original_invoice, self.original.name)
+
+	def test_a_chosen_invoice_is_kept_when_there_is_no_return_against(self):
+		doc = self.credit_note(chosen=self.original.name).insert()
+		self.assertFalse(doc.return_against)
+		self.assertEqual(doc.uae_original_invoice, self.original.name)
+
+	def test_an_invoice_of_another_customer_is_refused(self):
+		other = self.submit_invoice(self.other_customer)
+		doc = self.credit_note(chosen=other.name)
+		self.assertRaisesRegex(frappe.ValidationError, "same customer and company", doc.insert)
+
+	def test_a_draft_invoice_is_refused(self):
+		draft = make_sales_invoice([{"item_code": "_Test Std Item"}], uae_emirate="Dubai").insert()
+		doc = self.credit_note(chosen=draft.name)
+		self.assertRaisesRegex(frappe.ValidationError, "submitted invoice", doc.insert)
+
+	def test_a_credit_note_is_refused(self):
+		earlier = self.credit_note(against=True).insert().submit()
+		doc = self.credit_note(chosen=earlier.name)
+		self.assertRaisesRegex(frappe.ValidationError, "submitted invoice", doc.insert)
+
+	def test_it_is_cleared_on_an_invoice_that_is_not_a_credit_note(self):
+		doc = make_sales_invoice([{"item_code": "_Test Std Item"}], uae_emirate="Dubai")
+		doc.uae_original_invoice = self.original.name
+		self.assertIsNone(doc.insert().uae_original_invoice)
+
+	def test_an_e_invoiced_credit_note_needs_it(self):
+		self.enable_einvoicing()
+		doc = self.credit_note().insert()
+		self.assertRaisesRegex(frappe.ValidationError, "Select the Original Invoice", doc.submit)
+
+	def test_a_credit_note_without_e_invoicing_needs_none(self):
+		self.credit_note().insert().submit()
+
+	def test_the_value_before_a_credit_note_follows_the_chosen_invoice(self):
+		from uae_compliance.uae_compliance.utils.print_data import get_credit_note_values
+
+		doc = self.credit_note(chosen=self.original.name).insert()
+		self.assertEqual(get_credit_note_values(doc)["original_value"], self.original.base_net_total)
+
+	def test_earlier_credit_notes_are_counted_whichever_field_links_them(self):
+		from uae_compliance.uae_compliance.utils.print_data import get_value_before_credit_note
+
+		first = self.credit_note(chosen=self.original.name).insert().submit()
+		second = self.credit_note(against=True).insert()
+		self.assertEqual(
+			get_value_before_credit_note(second), self.original.base_net_total + first.base_net_total
+		)

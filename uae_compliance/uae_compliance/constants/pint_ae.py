@@ -10,6 +10,7 @@ ENDPOINT_SCHEME = "0235"
 # Predefined endpoints for a buyer that is not on the network yet, for exports and for deemed supplies.
 ENDPOINT_BUYER_NOT_ON_NETWORK = "9900000098"
 ENDPOINT_EXPORT = "9900000099"
+# A deemed supply has no consideration, so its buyer is always this predefined endpoint.
 ENDPOINT_DEEMED_SUPPLY = "9900000097"
 
 INVOICE_TYPE_CODE = "380"

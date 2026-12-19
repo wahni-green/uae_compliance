@@ -7,7 +7,7 @@
  "doctype": "Dashboard Chart",
  "document_type": "UAE E-Invoice Log",
  "dynamic_filters_json": "[]",
- "filters_json": "[[\"UAE E-Invoice Log\", \"direction\", \"=\", \"Outbound\", false], [\"UAE E-Invoice Log\", \"creation\", \"Timespan\", \"last year\", false]]",
+ "filters_json": "[[\"UAE E-Invoice Log\", \"direction\", \"=\", \"Outbound\", false], [\"UAE E-Invoice Log\", \"creation\", \"Timespan\", \"last 90 days\", false]]",
  "group_by_based_on": "status",
  "group_by_type": "Count",
  "idx": 0,

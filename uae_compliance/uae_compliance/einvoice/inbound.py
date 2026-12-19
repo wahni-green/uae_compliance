@@ -17,6 +17,9 @@ from uae_compliance.uae_compliance.einvoice.registry import get_client, get_comp
 from uae_compliance.uae_compliance.einvoice.validators import validate_xml
 
 LOG = "UAE E-Invoice Log"
+# The most documents one run receives. Each costs the provider a call or more, so a long backlog is
+# taken over several runs instead of one that outlives the job's time limit.
+MAX_RECEIVED_PER_RUN = 20
 _NS = {"cac": NAMESPACES["cac"], "cbc": NAMESPACES["cbc"]}
 
 
@@ -78,10 +81,12 @@ REQUIRED_KEYS = (
 )
 
 
-def receive(company: str) -> int:
-	"""Fetch the documents the provider holds for a company and log the new ones. Returns how many
-	were new. A document already logged under the same provider reference is skipped; references are
-	only compared within the provider and environment in use, as another one may reuse them."""
+def receive(company: str, commit: bool = False) -> int:
+	"""Fetch the documents the provider holds for a company and log the new ones, at most
+	`MAX_RECEIVED_PER_RUN`; the next run takes the rest. Returns how many were new. A document
+	already logged under the same provider reference is skipped; references are only compared within
+	the provider and environment in use, as another one may reuse them. With `commit`, each document
+	is saved as it is logged, so a run that fails or times out keeps what it has received."""
 	row = get_company_setting(company)
 	if not row:
 		return 0
@@ -93,8 +98,13 @@ def receive(company: str) -> int:
 			continue
 
 		_log_document(company, document)
+		if commit:
+			frappe.db.commit()  # nosemgrep
+
 		known.add(document.provider_reference)
 		received += 1
+		if received >= MAX_RECEIVED_PER_RUN:
+			break
 
 	return received
 
@@ -131,13 +141,22 @@ def receive_pushed(company: str, document) -> bool:
 
 
 def receive_one_at_a_time(company: str) -> int:
-	"""`receive`, with no other run for the company at the same time. A webhook's job and the scheduler
-	can both fetch, and neither sees what the other has not committed, so one run commits before the
-	next may start; otherwise both log the same document."""
-	with filelock(f"uae_inbound_{scrub(company)}", timeout=300):
-		received = receive(company)
+	"""`receive`, with no other run for the provider account at the same time. A webhook's job and the
+	scheduler can both fetch, and neither sees what the other has not committed, so one run commits
+	before the next may start; otherwise both log the same document. Companies on one account also
+	take turns, as they share the provider's token and a new token revokes the old one."""
+	with filelock(_account_lock(company), timeout=300):
+		received = receive(company, commit=True)
 		frappe.db.commit()  # nosemgrep
 		return received
+
+
+def _account_lock(company: str) -> str:
+	row = get_company_setting(company)
+	if not row:
+		return f"uae_inbound_{scrub(company)}"
+
+	return "uae_inbound_" + scrub(f"{row.provider}_{row.environment}_{row.endpoint_url or ''}")
 
 
 def _read_details(document) -> dict:

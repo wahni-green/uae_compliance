@@ -11,7 +11,41 @@ from uae_compliance.uae_compliance.constants.pint_ae import EXEMPTION_REASONS, U
 
 
 def create_custom_fields() -> None:
-	_create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
+	_create_custom_fields(_anchor_transaction_tabs(CUSTOM_FIELDS), ignore_validate=True)
+
+
+def _anchor_transaction_tabs(custom_fields: dict) -> dict:
+	"""Put the UAE tab of a transaction after the last field before Connections.
+
+	The anchor named in the field list is where ERPNext leaves that field, but a site's Customize Form
+	can move it (a `field_order` Property Setter), and a tab placed after a field in the middle of the
+	Details tab takes the rest of that tab's sections with it."""
+	anchored = {}
+	for doctypes, fields in custom_fields.items():
+		for doctype in [doctypes] if isinstance(doctypes, str) else doctypes:
+			# A doctype can appear under several keys (shared item-row fields plus its own).
+			anchored.setdefault(doctype, []).extend(_anchor_tab(doctype, field) for field in fields)
+
+	return anchored
+
+
+def _anchor_tab(doctype: str, field: dict) -> dict:
+	if doctype == "Company" or field["fieldname"] != "uae_tab":
+		return field
+
+	last = _last_field_before_connections(doctype)
+	return {**field, "insert_after": last} if last else field
+
+
+def _last_field_before_connections(doctype: str) -> str | None:
+	previous = None
+	for field in frappe.get_meta(doctype).fields:
+		if field.fieldname == "connections_tab":
+			return previous
+
+		# Our own fields may already sit in the wrong place, so they never count as the anchor.
+		if not field.fieldname.startswith("uae_"):
+			previous = field.fieldname
 
 
 def create_designated_zones() -> None:

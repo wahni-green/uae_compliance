@@ -7,6 +7,7 @@ or in a foreign currency with the AED figures. Reverse charge supplies, out of s
 summary, continuous, agent billing and deemed supplies are refused with a clear message.
 """
 
+import re
 import uuid
 
 import frappe
@@ -43,6 +44,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 	OUT_OF_SCOPE_CREDIT_NOTE_TYPE_CODE,
 	OUT_OF_SCOPE_INVOICE_TYPE_CODE,
 	PAYMENT_MEANS_CODE,
+	PINT_TIN_PATTERN,
 	PROFILE_ID,
 	REVERSE_CHARGE_CODE,
 	REVERSE_CHARGE_NATURE_CODES,
@@ -51,7 +53,8 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 from uae_compliance.uae_compliance.einvoice.exceptions import EInvoiceNotSupportedError
 from uae_compliance.uae_compliance.einvoice.unit_codes import get_unit_code
 from uae_compliance.uae_compliance.overrides.transaction import get_default_exemption_reason
-from uae_compliance.uae_compliance.utils.print_data import get_output_vat_amount
+from uae_compliance.uae_compliance.utils.company import get_company_legal_name
+from uae_compliance.uae_compliance.utils.print_data import get_original_invoice, get_output_vat_amount
 from uae_compliance.uae_compliance.utils.tax_account import (
 	get_item_wise_vat_rates,
 	is_output_vat_account,
@@ -334,7 +337,7 @@ class PintAEBuilder:
 			"buyer_reference": doc.get("po_no"),
 			"credit_note": {
 				"reason_code": doc.get("uae_credit_note_reason_code"),
-				"preceding_number": doc.get("return_against"),
+				"preceding_number": get_original_invoice(doc),
 				"preceding_date": self._preceding_date(),
 			}
 			if self.is_credit_note
@@ -399,10 +402,11 @@ class PintAEBuilder:
 		return None
 
 	def _preceding_date(self):
-		if not self.doc.get("return_against"):
+		original = get_original_invoice(self.doc)
+		if not original:
 			return None
 
-		date = frappe.db.get_value("Sales Invoice", self.doc.return_against, "posting_date")
+		date = frappe.db.get_value("Sales Invoice", original, "posting_date")
 		return getdate(date).isoformat() if date else None
 
 	def _summary(self) -> dict:
@@ -507,9 +511,9 @@ class PintAEBuilder:
 
 	def _references(self, root):
 		doc = self.doc
-		if self.is_credit_note and doc.get("return_against"):
+		if self.is_credit_note and get_original_invoice(doc):
 			original = frappe.db.get_value(
-				"Sales Invoice", doc.return_against, ["name", "posting_date"], as_dict=True
+				"Sales Invoice", get_original_invoice(doc), ["name", "posting_date"], as_dict=True
 			)
 			billing = _add(root, "cac", "BillingReference")
 			reference = _add(billing, "cac", "InvoiceDocumentReference")
@@ -526,6 +530,10 @@ class PintAEBuilder:
 		wrapper = _add(parent, "cac", role)
 		party = _add(wrapper, "cac", "Party")
 		_add(party, "cbc", "EndpointID", details["endpoint"], schemeID=ENDPOINT_SCHEME)
+
+		if details.get("identifier"):
+			identification = _add(party, "cac", "PartyIdentification")
+			_add(identification, "cbc", "ID", details["identifier"])
 
 		name = _add(party, "cac", "PartyName")
 		_add(name, "cbc", "Name", details["name"])
@@ -609,7 +617,7 @@ class PintAEBuilder:
 		seller = {
 			"endpoint": company.uae_tin or "",
 			"name": doc.company,
-			"legal_name": doc.company,
+			"legal_name": get_company_legal_name(doc.company),
 			"trn": company.uae_trn,
 			"legal_id": company.uae_legal_registration_id,
 			"legal_type": company.uae_legal_registration_type,
@@ -633,9 +641,17 @@ class PintAEBuilder:
 			as_dict=True,
 		)
 		address = self._address(doc.get("customer_address"))
-		endpoint = customer.uae_tin or self._predefined_buyer_endpoint(address)
+		# A deemed supply always uses its own predefined endpoint. A buyer that is not on the network
+		# yet, or abroad, uses another one.
+		if self._is_deemed_supply:
+			endpoint = ENDPOINT_DEEMED_SUPPLY
+		else:
+			endpoint = customer.uae_tin or (
+				ENDPOINT_EXPORT if address.get("country") not in (None, "AE") else ENDPOINT_BUYER_NOT_ON_NETWORK
+			)
 		buyer = {
 			"endpoint": endpoint,
+			"identifier": self._buyer_identifier(endpoint, customer),
 			"name": customer.customer_name,
 			"legal_name": doc.customer_name or customer.customer_name,
 			"trn": customer.uae_trn,
@@ -647,16 +663,14 @@ class PintAEBuilder:
 		}
 		return seller, buyer
 
-	def _predefined_buyer_endpoint(self, address: dict) -> str:
-		"""A buyer without a TIN has no Peppol ID of its own: one abroad is an export, a deemed supply has
-		no buyer to deliver to, and any other is not on the network yet."""
-		if address.get("country") not in (None, "AE"):
-			return ENDPOINT_EXPORT
+	def _buyer_identifier(self, endpoint: str, customer) -> str | None:
+		"""The buyer identifier (IBT-046) that rule ibr-135-ae asks for when the buyer has no TIN of its
+		own and no TRN: the legal registration number, so a buyer with a trade license alone can be
+		invoiced. An export is exempt from the rule."""
+		if customer.uae_trn or re.fullmatch(PINT_TIN_PATTERN, endpoint) or self.doc.get("uae_is_export"):
+			return None
 
-		if self._is_deemed_supply:
-			return ENDPOINT_DEEMED_SUPPLY
-
-		return ENDPOINT_BUYER_NOT_ON_NETWORK
+		return customer.uae_legal_registration_id or None
 
 	def _parties(self, root):
 		seller, buyer = self._collect_parties()

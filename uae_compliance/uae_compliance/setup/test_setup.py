@@ -68,6 +68,16 @@ class TestSetup(FrappeTestCase):
 
 		self.assertTrue(checked)
 
+	def test_transaction_tab_ends_the_form_before_connections(self):
+		"""A tab placed in the middle of the Details tab takes the sections after it, so it must be
+		followed by Connections, even when the site moved the field it used to follow."""
+		create_custom_fields()
+		for doctype in ("Sales Invoice", "Sales Order", "Delivery Note"):
+			fields = frappe.get_meta(doctype).fields
+			start = next(i for i, f in enumerate(fields) if f.fieldname == "uae_tab")
+			following = next((f for f in fields[start:] if not f.fieldname.startswith("uae_")), None)
+			self.assertEqual(following.fieldname, "connections_tab", doctype)
+
 	def test_emirate_is_read_only_after_upgrade(self):
 		"""An existing site stored the VAT Emirate with fetch_if_empty; the upgrade must clear it."""
 		for doctype in ("Sales Invoice", "Sales Order", "Delivery Note"):

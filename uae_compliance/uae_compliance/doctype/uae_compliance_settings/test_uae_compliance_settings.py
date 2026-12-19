@@ -2,6 +2,7 @@ import json
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from frappe.utils.password import set_encrypted_password
 
 from uae_compliance.tests import get_uae_test_company
 from uae_compliance.uae_compliance.einvoice import registry
@@ -189,6 +190,34 @@ class TestUAEEInvoiceCompanies(FrappeTestCase):
 		self.settings.save()
 		frappe.clear_document_cache("UAE Compliance Settings", "UAE Compliance Settings")
 		self.assertRaises(frappe.ValidationError, registry.get_client, self.company)
+
+	def _omega_row(self, base_url="https://site.example"):
+		self._row(
+			provider="Omega One",
+			endpoint_url="https://omega.example/api/v1",
+			client_secret="mzk_secret",
+			extra_config=json.dumps({"webhook_base_url": base_url}),
+		)
+		self.settings.save()
+		return self.settings.companies[0]
+
+	def test_a_row_without_a_webhook_secret_awaits_registration(self):
+		row = self._omega_row()
+		self.assertEqual(self.settings.get_rows_awaiting_webhook(), [row])
+
+	def test_a_row_with_a_webhook_secret_is_left_alone(self):
+		row = self._omega_row()
+		set_encrypted_password(row.doctype, row.name, "whsec_kept", "webhook_secret")
+		self.assertEqual(self.settings.get_rows_awaiting_webhook(), [])
+
+	def test_a_site_without_public_https_stays_on_polling(self):
+		self._omega_row(base_url="http://localhost:8000")
+		self.assertEqual(self.settings.get_rows_awaiting_webhook(), [])
+
+	def test_a_provider_without_webhooks_awaits_nothing(self):
+		self._row()
+		self.settings.save()
+		self.assertEqual(self.settings.get_rows_awaiting_webhook(), [])
 
 
 class TestRegistrationCheckTrigger(FrappeTestCase):

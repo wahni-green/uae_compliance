@@ -1,0 +1,104 @@
+import frappe
+
+from uae_compliance.tests import make_item
+from uae_compliance.uae_compliance.einvoice import purchase_draft as draft
+from uae_compliance.uae_compliance.einvoice import reconciliation as recon
+from uae_compliance.uae_compliance.einvoice.test_reconciliation import ReconciliationTestCase
+
+
+class TestPurchaseDraft(ReconciliationTestCase):
+	def setUp(self):
+		super().setUp()
+		make_item("_Test Print Item")
+		if not frappe.db.exists("Supplier", self.supplier):
+			frappe.get_doc({"doctype": "Supplier", "supplier_name": self.supplier}).insert()
+
+		self.items = [{"item_code": "_Test Print Item", "qty": 1, "rate": 1000}]
+
+	def create(self, log, **kwargs):
+		name = draft.create_purchase_invoice(log.name, self.supplier, self.items, **kwargs)
+		return frappe.get_doc("Purchase Invoice", name)
+
+	def test_the_draft_takes_its_header_from_the_e_invoice(self):
+		log = self.received(number="INV-77")
+		doc = self.create(log)
+
+		self.assertEqual(doc.docstatus, 0)
+		self.assertEqual(
+			(doc.supplier, doc.bill_no, str(doc.bill_date), doc.currency, doc.uae_received_einvoice),
+			(self.supplier, "INV-77", self.today, "AED", log.name),
+		)
+		# Not linked until it is submitted.
+		self.assertFalse(self.log_of(log).link_name)
+
+	def test_submitting_the_draft_links_it(self):
+		log = self.received()
+		doc = self.create(log)
+		doc.append("taxes", self.vat_row())
+		doc.submit()
+
+		log = self.log_of(log)
+		self.assertEqual((log.link_name, log.match_status), (doc.name, "Manual Match"))
+		self.assertEqual(
+			frappe.db.get_value("Purchase Invoice", doc.name, "uae_reconciliation_status"), "Match Found"
+		)
+
+	def test_a_credit_note_makes_a_return_with_negative_quantities(self):
+		doc = self.create(self.received(kind="Credit Note", taxable=-1000, tax=-50))
+
+		self.assertEqual(doc.is_return, 1)
+		self.assertEqual(doc.items[0].qty, -1)
+
+	def test_a_second_draft_is_refused(self):
+		log = self.received()
+		self.create(log)
+
+		with self.assertRaises(frappe.ValidationError):
+			self.create(log)
+
+	def test_a_cancelled_draft_can_be_replaced(self):
+		log = self.received()
+		first = self.create(log)
+		first.append("taxes", self.vat_row())
+		first.submit()
+		first.cancel()
+
+		self.assertFalse(self.log_of(log).link_name)
+		self.create(log)
+
+	def test_no_draft_for_linked_ignored_or_invalid_e_invoices(self):
+		linked = self.received(number="A-1")
+		self.invoice(bill_no="A-1")
+		self.run_matching()
+		ignored = self.received(number="B-1", recon_action="Ignore")
+		invalid = self.received(number="C-1", status="Invalid")
+
+		for log in (linked, ignored, invalid):
+			with self.assertRaises(frappe.ValidationError):
+				draft.get_draft_defaults(log.name)
+
+	def test_items_are_needed(self):
+		log = self.received()
+		for items in ([], [{"item_code": "_Test Print Item", "qty": 0, "rate": 5}]):
+			with self.assertRaises(frappe.ValidationError):
+				draft.create_purchase_invoice(log.name, self.supplier, items)
+
+	def test_a_draft_does_not_take_over_a_log_linked_in_the_meantime(self):
+		log = self.received()
+		doc = self.create(log)
+		other = self.invoice(bill_no="OTHER-1")
+		recon.link_documents(log.name, other.name)
+		doc.append("taxes", self.vat_row())
+		doc.submit()
+
+		self.assertEqual(self.log_of(log).link_name, other.name)
+
+	def vat_row(self):
+		return {
+			"charge_type": "On Net Total",
+			"account_head": self.input,
+			"description": "VAT",
+			"rate": 5,
+			"add_deduct_tax": "Add",
+			"category": "Total",
+		}

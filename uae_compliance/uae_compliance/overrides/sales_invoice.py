@@ -16,7 +16,7 @@ from uae_compliance.uae_compliance.overrides.vat_checks import (
 	validate_vat_category_tax_consistency,
 )
 from uae_compliance.uae_compliance.utils.company import is_uae_company
-from uae_compliance.uae_compliance.utils.print_data import get_value_before_credit_note
+from uae_compliance.uae_compliance.utils.print_data import get_original_invoice, get_value_before_credit_note
 from uae_compliance.uae_compliance.utils.rounding import warn_if_not_commercial_rounding
 from uae_compliance.uae_compliance.utils.tax_account import (
 	get_item_wise_vat_rates,
@@ -37,6 +37,7 @@ def validate(doc, method=None):
 	set_export_flag(doc)
 	set_simplified_tax_invoice_flag(doc)
 	set_supply_date(doc)
+	set_original_invoice(doc)
 	warn_late_tax_invoice(doc)
 	validate_margin_scheme(doc)
 	validate_reverse_charge_supply(doc)
@@ -221,20 +222,64 @@ def before_submit(doc, method=None):
 	validate_exemption_reasons(doc)
 	if is_einvoicing_company(doc.company):
 		warn_if_not_commercial_rounding()
+		validate_credit_note_reason(doc)
+		validate_original_invoice(doc)
 	validate_emirate(doc)
-	validate_credit_note_reason(doc)
 	store_value_before_credit_note(doc)
 
 
 def store_value_before_credit_note(doc) -> None:
 	"""Fix the value a credit note starts from at the moment it is submitted, so that it follows the
 	order of issue and not the order the drafts were created in."""
-	if doc.get("is_return") and doc.get("return_against"):
+	if doc.get("is_return") and get_original_invoice(doc):
 		doc.uae_credit_note_original_value = get_value_before_credit_note(doc)
 
 
+def set_original_invoice(doc) -> None:
+	"""Copy the invoice the credit note is returned against into the Original Invoice field. Where
+	there is none, the user chooses one, and it must be a submitted invoice of the same customer
+	and company."""
+	if not doc.get("is_return"):
+		doc.uae_original_invoice = None
+		return
+
+	if doc.get("return_against"):
+		doc.uae_original_invoice = doc.return_against
+		return
+
+	if not doc.get("uae_original_invoice"):
+		return
+
+	original = frappe.db.get_value(
+		"Sales Invoice",
+		doc.uae_original_invoice,
+		["docstatus", "is_return", "customer", "company"],
+		as_dict=True,
+	)
+	if (
+		not original
+		or original.docstatus != 1
+		or original.is_return
+		or original.customer != doc.customer
+		or original.company != doc.company
+	):
+		frappe.throw(
+			_("Original Invoice must be a submitted invoice of the same customer and company."),
+			title=_("Invalid Original Invoice"),
+		)
+
+
+def validate_original_invoice(doc) -> None:
+	"""The e-invoice of a credit note refers to the invoice it credits."""
+	if doc.get("is_return") and not get_original_invoice(doc):
+		frappe.throw(
+			_("Select the Original Invoice: the e-invoice of a credit note must refer to it."),
+			title=_("Original Invoice Missing"),
+		)
+
+
 def validate_credit_note_reason(doc) -> None:
-	"""A tax credit note must state a brief reason (ER Art 60(1))."""
+	"""An e-invoiced credit note must state a brief reason (ER Art 60(1)); the e-invoice carries it."""
 	if doc.get("is_return") and not (doc.get("uae_credit_note_reason") or "").strip():
 		frappe.throw(
 			_("Reason for Credit Note is required: a tax credit note must state why it was issued."),

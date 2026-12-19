@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder.functions import Sum
 from frappe.utils import add_days, add_months, flt, getdate
 
 from uae_compliance.uae_compliance.constants import (
@@ -247,17 +248,17 @@ class UAEVATAdjustment(Document):
 		invoice = frappe.get_doc("Sales Invoice", self.sales_invoice)
 		charged = get_output_vat_amount(invoice, base=True) or 0
 
-		relieved = frappe.db.get_all(
-			"UAE VAT Adjustment",
-			filters={
-				"sales_invoice": self.sales_invoice,
-				"adjustment_type": ADJUSTMENT_BAD_DEBT_RELIEF,
-				"docstatus": 1,
-				"name": ["!=", self.name],
-			},
-			fields=["sum(vat_amount) as total"],
+		adjustment = frappe.qb.DocType("UAE VAT Adjustment")
+		relieved = (
+			frappe.qb.from_(adjustment)
+			.select(Sum(adjustment.vat_amount))
+			.where(adjustment.sales_invoice == self.sales_invoice)
+			.where(adjustment.adjustment_type == ADJUSTMENT_BAD_DEBT_RELIEF)
+			.where(adjustment.docstatus == 1)
+			.where(adjustment.name != self.name)
+			.run()
 		)
-		already = abs(flt(relieved[0].total)) if relieved else 0
+		already = abs(flt(relieved[0][0])) if relieved else 0
 
 		if abs(flt(self.vat_amount)) + already > flt(charged, 2):
 			frappe.throw(

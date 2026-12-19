@@ -8,6 +8,7 @@ from uae_compliance.uae_compliance.utils.tax_account import is_einvoicing_compan
 from uae_compliance.uae_compliance.utils.trn import validate_tin, validate_trn
 
 UAE_FIELDS = (
+	"uae_legal_name",
 	"uae_company_name_in_arabic",
 	"uae_tax_group",
 	"uae_trn",

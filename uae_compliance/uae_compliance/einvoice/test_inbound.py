@@ -7,6 +7,7 @@ from lxml import etree
 
 from uae_compliance.tests import enable_einvoicing
 from uae_compliance.uae_compliance.einvoice import inbound, pipeline
+from uae_compliance.uae_compliance.einvoice.asp_client import InboundDocument
 from uae_compliance.uae_compliance.einvoice.pint_ae_builder import NAMESPACES, build_xml
 from uae_compliance.uae_compliance.einvoice.test_pipeline import PipelineTestCase
 
@@ -50,7 +51,6 @@ class TestInbound(PipelineTestCase):
 		self.assertRaises(ValueError, inbound.parse_document, b"<Invoice")
 
 	def test_a_document_delivered_as_a_model_is_logged(self):
-		from uae_compliance.uae_compliance.einvoice.asp_client import InboundDocument
 
 		model = {
 			"kind": "Invoice",
@@ -81,7 +81,6 @@ class TestInbound(PipelineTestCase):
 		self.assertEqual(json.loads(log.payload)["seller_name"], "Model Seller")
 
 	def test_references_already_logged_are_passed_to_the_provider(self):
-		from uae_compliance.uae_compliance.einvoice.asp_client import InboundDocument
 
 		enable_einvoicing(self.company)
 		seen = []
@@ -130,6 +129,63 @@ class TestInbound(PipelineTestCase):
 		self.assertEqual((log.taxable_amount, log.tax_amount), (2000, 100))
 		self.assertEqual(log.errors, "")
 		self.assertIn("<Invoice", log.xml)
+
+	def test_a_run_receives_a_limited_number_and_the_next_run_the_rest(self):
+		xml = self._received_xml()
+		self._enable(**{f"LIMIT-{n}": xml for n in range(5)})
+
+		with patch.object(inbound, "MAX_RECEIVED_PER_RUN", 2):
+			self.assertEqual([inbound.receive(self.company) for _ in range(4)], [2, 2, 1, 0])
+
+	def test_documents_are_not_fetched_beyond_the_limit(self):
+		fetched = []
+
+		def fetch(client, known_references=None):
+			for n in range(5):
+				fetched.append(n)
+				yield InboundDocument(f"CAP-{n}", xml=self._received_xml().encode())
+
+		enable_einvoicing(self.company)
+		with (
+			patch.object(inbound, "MAX_RECEIVED_PER_RUN", 2),
+			patch("uae_compliance.uae_compliance.einvoice.asp_clients.mock.MockASP.fetch_inbound", fetch),
+		):
+			inbound.receive(self.company)
+
+		self.assertEqual(fetched, [0, 1])
+
+	def test_each_document_is_committed_when_asked_to(self):
+		self._enable(**{"COMMIT-A": self._received_xml(), "COMMIT-B": self._received_xml()})
+
+		with patch.object(frappe.db, "commit") as commit:
+			self.assertEqual(inbound.receive(self.company, commit=True), 2)
+
+		self.assertEqual(commit.call_count, 2)
+
+	def test_nothing_is_committed_unless_asked_to(self):
+		self._enable(**{"NOCOMMIT-A": self._received_xml()})
+
+		with patch.object(frappe.db, "commit") as commit:
+			self.assertEqual(inbound.receive(self.company), 1)
+
+		self.assertEqual(commit.call_count, 0)
+
+	def test_a_run_that_fails_midway_keeps_the_documents_already_committed(self):
+		xml = self._received_xml()
+		enable_einvoicing(self.company)
+
+		def fetch(client, known_references=None):
+			yield InboundDocument("MIDWAY-A", xml=xml.encode())
+			raise TimeoutError("the provider did not answer")
+
+		with (
+			patch("uae_compliance.uae_compliance.einvoice.asp_clients.mock.MockASP.fetch_inbound", fetch),
+			patch.object(frappe.db, "commit") as commit,
+		):
+			with self.assertRaises(TimeoutError):
+				inbound.receive(self.company, commit=True)
+
+		self.assertEqual(commit.call_count, 1)
 
 	def test_a_document_that_breaks_the_specification_is_flagged(self):
 		xml = self._received_xml().replace("<cbc:DocumentCurrencyCode>AED<", "<cbc:DocumentCurrencyCode>x<")
@@ -215,7 +271,6 @@ class TestInbound(PipelineTestCase):
 			return inbound.receive(self.company)
 
 	def test_a_bad_date_is_logged_as_invalid_without_stopping_the_others(self):
-		from uae_compliance.uae_compliance.einvoice.asp_client import InboundDocument
 
 		received = self._receive_models(
 			[
@@ -233,7 +288,6 @@ class TestInbound(PipelineTestCase):
 		)
 
 	def test_a_model_missing_keys_is_logged_as_invalid(self):
-		from uae_compliance.uae_compliance.einvoice.asp_client import InboundDocument
 
 		model = self._model()
 		del model["seller_name"]
@@ -252,7 +306,6 @@ class TestInbound(PipelineTestCase):
 		self.assertRaises(frappe.ValidationError, log.delete)
 
 	def test_a_reference_repeated_in_one_response_is_logged_once(self):
-		from uae_compliance.uae_compliance.einvoice.asp_client import InboundDocument
 
 		received = self._receive_models(
 			[InboundDocument("DUP-1", model=self._model()), InboundDocument("DUP-1", model=self._model())]
@@ -262,7 +315,6 @@ class TestInbound(PipelineTestCase):
 		self.assertEqual(frappe.db.count("UAE E-Invoice Log", {"provider_reference": "DUP-1"}), 1)
 
 	def test_references_of_another_environment_do_not_hide_new_documents(self):
-		from uae_compliance.uae_compliance.einvoice.asp_client import InboundDocument
 
 		self._receive_models([InboundDocument("ENV-1", model=self._model())])
 		frappe.db.set_value("UAE E-Invoice Log", {"provider_reference": "ENV-1"}, "environment", "Production")
@@ -301,10 +353,23 @@ class TestInbound(PipelineTestCase):
 
 
 class TestInboundOneAtATime(PipelineTestCase):
+	def test_companies_on_one_provider_account_share_a_lock(self):
+		enable_einvoicing(self.company)
+		settings = frappe.get_doc("UAE Compliance Settings")
+		row = settings.companies[0]
+		twin = settings.append("companies", {**row.as_dict(), "company": "Another Company", "name": None})
+		twin.idx = 2
+		frappe.clear_document_cache("UAE Compliance Settings", "UAE Compliance Settings")
+		with patch.object(inbound, "get_company_setting", side_effect=[row, twin]):
+			self.assertEqual(inbound._account_lock(self.company), inbound._account_lock("Another Company"))
+
+		with patch.object(inbound, "get_company_setting", return_value=None):
+			self.assertNotEqual(inbound._account_lock("A"), inbound._account_lock("B"))
+
 	def test_a_run_commits_before_the_company_is_free_for_the_next(self):
 		order = []
 		with (
-			patch.object(inbound, "receive", side_effect=lambda company: order.append("fetch") or 2),
+			patch.object(inbound, "receive", side_effect=lambda company, commit: order.append("fetch") or 2),
 			patch.object(frappe.db, "commit", side_effect=lambda: order.append("commit")),
 			patch.object(inbound, "filelock") as lock,
 		):
@@ -313,4 +378,4 @@ class TestInboundOneAtATime(PipelineTestCase):
 
 		self.assertEqual(received, 2)
 		self.assertEqual(order, ["fetch", "commit", "release"])
-		self.assertIn(self.company.lower().replace(" ", "_"), lock.call_args.args[0])
+		self.assertEqual(lock.call_args.args[0], inbound._account_lock(self.company))

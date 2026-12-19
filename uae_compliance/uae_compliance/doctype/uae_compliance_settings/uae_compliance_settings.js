@@ -16,6 +16,8 @@ const WEBHOOK_MODULES = {
 	Tronstride: "uae_compliance.uae_compliance.einvoice.asp_clients.tronstride_webhook",
 };
 
+let registeringWebhook = false;
+
 frappe.ui.form.on("UAE Compliance Settings", {
 	setup(frm) {
 		["output_vat_account", "input_vat_account", "excise_tax_account"].forEach((fieldname) => {
@@ -45,13 +47,22 @@ frappe.ui.form.on("UAE E-Invoice Company Setting", {
 	},
 
 	register_webhook(frm, cdt, cdn) {
+		// The call can take a while (Omega makes a test call to this site), and a second click
+		// would register the webhook again with a new secret.
+		if (registeringWebhook) return;
+		registeringWebhook = true;
+
 		frappe
 			.call({
 				method: `${WEBHOOK_MODULES[locals[cdt][cdn].provider]}.register_webhook`,
 				args: { setting: cdn },
 				freeze: true,
+				freeze_message: __("Registering the webhook..."),
 			})
-			.then((r) => frappe.msgprint(r.message));
+			.then((r) => frappe.msgprint(r.message))
+			.finally(() => {
+				registeringWebhook = false;
+			});
 	},
 
 	provider(frm, cdt, cdn) {
