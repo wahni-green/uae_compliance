@@ -306,6 +306,14 @@ class TestTronstride(EInvoiceTestCase):
 		self.assertNotIn("buyerOtherId", payload)
 		self.assertTrue(payload["supplierParticipantId"].startswith("0235:"))
 
+	def test_a_buyer_identifier_is_sent_when_there_is_one(self):
+		model = self.document().model
+		model["buyer"].update(endpoint="9900000098", trn="", identifier="1537676")
+		payload = mapping.invoice_payload(model, 20, "SANDBOX")
+
+		self.assertEqual(payload["buyerIdentifier"], "1537676")
+		self.assertNotIn("sellerIdentifier", payload)
+
 	def test_exempt_lines_carry_a_reason_and_a_zero_tax_amount(self):
 		invoice = self.invoice([{"item_code": "_Test EInv Exempt", "rate": 100, "qty": 1}], submit=True)
 		_xml, _summary, model = build_document(invoice)

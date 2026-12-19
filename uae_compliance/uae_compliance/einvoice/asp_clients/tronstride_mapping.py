@@ -179,6 +179,10 @@ def _party_payload(prefix: str, party: dict) -> dict:
 		f"{prefix}CountrySubdivision": address.get("subdivision"),
 		f"{prefix}CountryCode": address.get("country"),
 	}
+	# The buyer identifier (IBT-046) of a buyer with neither TIN nor TRN (rule ibr-135-ae).
+	if party.get("identifier"):
+		payload[f"{prefix}Identifier"] = party["identifier"]
+
 	# The TIN is the Peppol address. Without one (a buyer not on the network yet, or abroad) Tronstride
 	# routes by the TRN and its own network check, and the buyer's participant id is left empty.
 	if on_network and endpoint:
