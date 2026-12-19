@@ -98,7 +98,8 @@ class TestReceiver(FrappeTestCase):
 	"""`receive` with the request, the settings row and the logging replaced: what matters is the answer
 	and what it logs."""
 
-	def call(self, row="enabled", headers=None, raw=None, token=TOKEN, trn="101010101100003"):
+	def call(self, row="enabled", headers=None, raw=None, token=TOKEN, trn="101010101100003", query=None):
+		query = {"setting": "ROW"} if query is None else query
 		rows = {
 			"enabled": frappe._dict(company="C", provider="KGRN", enabled=1),
 			"disabled": frappe._dict(company="C", provider="KGRN", enabled=0),
@@ -109,14 +110,15 @@ class TestReceiver(FrappeTestCase):
 		sent = {**HEADERS, **(headers or {}), "X-Webhook-Token": token}
 		frappe.local.response = frappe._dict()
 		with (
-			patch.object(webhook.frappe.db, "get_value", side_effect=[rows[row], trn]),
+			patch.object(webhook.frappe.db, "get_value", side_effect=[rows[row], trn]) as lookup,
 			patch.object(webhook, "get_decrypted_password", return_value=TOKEN),
-			patch.object(webhook.frappe, "request", MagicMock(get_data=lambda: raw), create=True),
+			patch.object(webhook.frappe, "request", MagicMock(get_data=lambda: raw, args=query), create=True),
 			patch.object(webhook.frappe, "get_request_header", lambda name: sent.get(name)),
 			patch.object(webhook, "handle_delivery") as handle,
 		):
 			self.queued = handle
-			self.answer = webhook.receive("ROW")
+			self.lookup = lookup
+			self.answer = webhook.receive()
 
 		return self.answer
 
@@ -162,6 +164,12 @@ class TestReceiver(FrappeTestCase):
 
 		self.assertEqual(frappe.local.response["http_status_code"], 400)
 		self.queued.assert_not_called()
+
+	def test_the_row_is_read_from_the_query_string_as_the_form_has_none_for_a_json_body(self):
+		self.call(query={"setting": "FROM-QUERY"})
+
+		self.assertEqual(self.lookup.call_args_list[0].args[1], "FROM-QUERY")
+		self.assertEqual(self.answer, {"status": "ok"})
 
 	def test_a_trn_written_with_dashes_is_the_same_entity(self):
 		self.call(trn="1010-1010-1100003")

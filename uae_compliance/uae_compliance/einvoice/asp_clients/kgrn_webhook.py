@@ -41,6 +41,8 @@ def valid_token(secret: str, token: str | None) -> bool:
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 def receive(setting: str | None = None):
 	"""The address KGRN calls. `setting` is the company row it was made for, which has the token."""
+	# Frappe leaves the query string out of the form when the body is JSON, which an invoice is.
+	setting = frappe.request.args.get("setting") or setting
 	row = frappe.db.get_value(SETTING, setting, ["company", "provider", "enabled"], as_dict=True)
 	if not row or row.provider != PROVIDER or not row.enabled:
 		# Gone: a delivery for a company that no longer uses KGRN is not coming back.

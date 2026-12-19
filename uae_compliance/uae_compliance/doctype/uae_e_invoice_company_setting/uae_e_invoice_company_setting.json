@@ -120,7 +120,7 @@
    "fieldname": "register_webhook",
    "fieldtype": "Button",
    "label": "Register Webhook",
-   "depends_on": "eval:!doc.__islocal"
+   "depends_on": "eval:!doc.__islocal && ['Omega One', 'Tronstride'].includes(doc.provider)"
   }
  ]
 }
