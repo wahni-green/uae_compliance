@@ -7,6 +7,7 @@ or in a foreign currency with the AED figures. Reverse charge supplies, out of s
 summary, continuous, agent billing and deemed supplies are refused with a clear message.
 """
 
+import re
 import uuid
 
 import frappe
@@ -43,6 +44,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 	OUT_OF_SCOPE_CREDIT_NOTE_TYPE_CODE,
 	OUT_OF_SCOPE_INVOICE_TYPE_CODE,
 	PAYMENT_MEANS_CODE,
+	PINT_TIN_PATTERN,
 	PROFILE_ID,
 	REVERSE_CHARGE_CODE,
 	REVERSE_CHARGE_NATURE_CODES,
@@ -529,6 +531,10 @@ class PintAEBuilder:
 		party = _add(wrapper, "cac", "Party")
 		_add(party, "cbc", "EndpointID", details["endpoint"], schemeID=ENDPOINT_SCHEME)
 
+		if details.get("identifier"):
+			identification = _add(party, "cac", "PartyIdentification")
+			_add(identification, "cbc", "ID", details["identifier"])
+
 		name = _add(party, "cac", "PartyName")
 		_add(name, "cbc", "Name", details["name"])
 
@@ -645,6 +651,7 @@ class PintAEBuilder:
 			)
 		buyer = {
 			"endpoint": endpoint,
+			"identifier": self._buyer_identifier(endpoint, customer),
 			"name": customer.customer_name,
 			"legal_name": doc.customer_name or customer.customer_name,
 			"trn": customer.uae_trn,
@@ -655,6 +662,15 @@ class PintAEBuilder:
 			"address": address,
 		}
 		return seller, buyer
+
+	def _buyer_identifier(self, endpoint: str, customer) -> str | None:
+		"""The buyer identifier (IBT-046) that rule ibr-135-ae asks for when the buyer has no TIN of its
+		own and no TRN: the legal registration number, so a buyer with a trade license alone can be
+		invoiced. An export is exempt from the rule."""
+		if customer.uae_trn or re.fullmatch(PINT_TIN_PATTERN, endpoint) or self.doc.get("uae_is_export"):
+			return None
+
+		return customer.uae_legal_registration_id or None
 
 	def _parties(self, root):
 		seller, buyer = self._collect_parties()

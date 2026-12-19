@@ -202,6 +202,36 @@ class TestBuilder(EInvoiceTestCase):
 		xml, _bytes, _summary = self.build(self.invoice())
 		self.assertEqual(_text(xml, "cac:AccountingCustomerParty/cac:Party/cbc:EndpointID"), "9900000098")
 
+	def test_buyer_with_a_legal_registration_alone_is_sent_as_the_buyer_identifier(self):
+		# Rule ibr-135-ae: no TIN and no TRN needs a buyer identifier (IBT-046).
+		frappe.db.set_value(
+			"Customer",
+			"_Test UAE Customer",
+			{"uae_tin": "", "uae_trn": "", "uae_legal_registration_id": "1537676"},
+		)
+		xml, _bytes, _summary = self.build(self.invoice())
+		self.assertEqual(
+			_text(xml, "cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID"), "1537676"
+		)
+		self.assertEqual(validate_xml(etree.tostring(xml)), [])
+
+	def test_buyer_with_a_trn_needs_no_buyer_identifier(self):
+		frappe.db.set_value("Customer", "_Test UAE Customer", "uae_tin", "")
+		xml, _bytes, _summary = self.build(self.invoice())
+		self.assertIsNone(_text(xml, "cac:AccountingCustomerParty/cac:Party/cac:PartyIdentification/cbc:ID"))
+
+	def test_buyer_without_any_identifier_is_invalid(self):
+		frappe.db.set_value(
+			"Customer",
+			"_Test UAE Customer",
+			{"uae_tin": "", "uae_trn": "", "uae_legal_registration_id": ""},
+		)
+		xml, _bytes, _summary = self.build(self.invoice())
+		self.assertIn(
+			"The buyer needs a TIN, a TRN or a legal registration identifier.",
+			validate_xml(etree.tostring(xml)),
+		)
+
 	def test_supply_date_becomes_the_vat_point_date_only_when_earlier(self):
 		later = self.invoice(uae_supply_date=frappe.utils.add_days(self.date, -3))
 		xml, _bytes, _summary = self.build(later)
@@ -790,6 +820,14 @@ class TestAgainstTheOfficialSchematron(EInvoiceTestCase):
 			]
 		)
 		self.assertEqual(self._failures(build_xml(doc)[0], "trn-invoice"), [])
+
+	def test_buyer_with_a_legal_registration_alone_has_no_failed_rules(self):
+		frappe.db.set_value(
+			"Customer",
+			"_Test UAE Customer",
+			{"uae_tin": "", "uae_trn": "", "uae_legal_registration_id": "1537676"},
+		)
+		self.assertEqual(self._failures(build_xml(self.invoice())[0], "trn-invoice"), [])
 
 	def test_credit_note_has_no_failed_rules(self):
 		from erpnext.controllers.sales_and_purchase_return import make_return_doc

@@ -492,9 +492,13 @@ def _party(details: dict) -> dict:
 		elif agency == "PAS" and details.get("passport_country"):
 			company_id["schemeAgencyName"] = details["passport_country"]
 
+	identification = (
+		{"partyIdentification": [{"id": {"value": details["identifier"]}}]} if details.get("identifier") else {}
+	)
 	return {
 		"party": {
 			"endPointID": {"schemeID": ENDPOINT_SCHEME, "value": details["endpoint"]},
+			**identification,
 			"postalAddress": _address(details["address"]),
 			"partyTaxScheme": [{"companyID": details["trn"], "taxScheme": _tax_scheme()}],
 			"partyLegalEntity": {
