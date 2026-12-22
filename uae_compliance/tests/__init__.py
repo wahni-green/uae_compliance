@@ -194,15 +194,30 @@ def make_item(item_code: str, category: str | None = None):
 	return item
 
 
-def make_customer(name: str, trn: str | None = None):
+def make_customer(name: str, trn: str | None = None, category: str | None = None):
+	"""A customer with the identifiers its Buyer Category needs: a consumer by default, a business
+	that is VAT registered when it has a TRN, and an export customer when it is a business without."""
+	category = category or ("B2B" if trn else "B2C")
+	values = {
+		"uae_buyer_category": category,
+		"uae_trn": trn,
+		"uae_is_vat_registered": "",
+		"uae_is_peppol_registered": "",
+		"uae_is_export_customer": "",
+	}
+	if category != "B2C":
+		values["uae_is_vat_registered"] = "Yes" if trn else "No"
+		values["uae_is_peppol_registered"] = "No"
+		values["uae_is_export_customer"] = "" if trn else "Yes"
+
 	if frappe.db.exists("Customer", name):
 		doc = frappe.get_doc("Customer", name)
-		doc.uae_trn = trn
+		doc.update(values)
 		doc.save()
 		return doc
 
 	return frappe.get_doc(
-		{"doctype": "Customer", "customer_name": name, "uae_trn": trn, "customer_group": get_customer_group()}
+		{"doctype": "Customer", "customer_name": name, "customer_group": get_customer_group(), **values}
 	).insert()
 
 
@@ -444,6 +459,8 @@ def setup_einvoice_masters(company: str, customer: str = "_Test UAE Customer") -
 			"customer_name": customer,
 			"uae_tin": "1987654321",
 			"uae_trn": "134567890123003",
+			"uae_is_vat_registered": "Yes",
+			"uae_is_peppol_registered": "Yes",
 			"uae_legal_registration_type": "Trade License",
 			"uae_legal_registration_id": "112345679000001",
 			"uae_licence_authority": "Abu Dhabi DED",

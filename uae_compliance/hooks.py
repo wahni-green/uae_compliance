@@ -308,7 +308,10 @@ doc_events = {
 		"validate": "uae_compliance.uae_compliance.overrides.party.validate_trn_and_tin",
 	},
 	"Customer": {
-		"validate": "uae_compliance.uae_compliance.overrides.party.warn_individual_with_business_category",
+		"validate": [
+			"uae_compliance.uae_compliance.overrides.party.validate_customer_identifiers",
+			"uae_compliance.uae_compliance.overrides.party.warn_individual_with_business_category",
+		],
 	},
 	"Item Tax Template": {
 		"validate": "uae_compliance.uae_compliance.overrides.item_tax_template.validate",

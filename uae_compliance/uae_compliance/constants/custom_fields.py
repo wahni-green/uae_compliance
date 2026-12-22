@@ -295,10 +295,32 @@ def _sales_invoice_fields():
 	]
 
 
-def _legal_registration_fields(insert_after, columns=False):
+# A customer's UAE fields apply to a business buyer only: a B2C buyer has none of them.
+_BUSINESS_BUYER = "doc.uae_buyer_category && doc.uae_buyer_category != 'B2C'"
+# A business buyer that is on neither register is asked whether it is abroad.
+_UNREGISTERED_BUYER = (
+	f"{_BUSINESS_BUYER} && doc.uae_is_vat_registered == 'No' && doc.uae_is_peppol_registered == 'No'"
+)
+# A domestic business buyer on neither register is identified by its legal registration.
+_UNIDENTIFIED_BUYER = f"{_UNREGISTERED_BUYER} && doc.uae_is_export_customer == 'No'"
+YES_NO_SELECT_OPTIONS = "\nYes\nNo"
+
+
+def _legal_registration_fields(insert_after, columns=False, customer=False):
 	"""`columns` starts a new column before the authority, for a section that already has a column
-	of its own for the type and the ID."""
+	of its own for the type and the ID. `customer` shows the fields for a business buyer only and
+	asks for them when the buyer is on neither register and is not abroad."""
 	cb = [_field("uae_cb_legal_2", "", "Column Break", "uae_legal_registration_id")] if columns else []
+	shown = f"eval:{_BUSINESS_BUYER}" if customer else None
+	type_condition = "doc.uae_legal_registration_id"
+	id_condition = None
+	if customer:
+		type_condition = f"{type_condition} || ({_UNIDENTIFIED_BUYER})"
+		id_condition = f"eval:{_UNIDENTIFIED_BUYER}"
+
+	def depends_on(condition):
+		return f"eval:({_BUSINESS_BUYER}) && {condition}" if customer else f"eval:{condition}"
+
 	return [
 		_field(
 			"uae_legal_registration_type",
@@ -306,16 +328,24 @@ def _legal_registration_fields(insert_after, columns=False):
 			"Select",
 			insert_after,
 			options=LEGAL_REGISTRATION_SELECT_OPTIONS,
-			mandatory_depends_on="eval:doc.uae_legal_registration_id",
+			depends_on=shown,
+			mandatory_depends_on=f"eval:{type_condition}",
 		),
-		_field("uae_legal_registration_id", "Legal Registration ID", "Data", "uae_legal_registration_type"),
+		_field(
+			"uae_legal_registration_id",
+			"Legal Registration ID",
+			"Data",
+			"uae_legal_registration_type",
+			depends_on=shown,
+			mandatory_depends_on=id_condition,
+		),
 		*cb,
 		_field(
 			"uae_licence_authority",
 			"Licence Issuing Authority",
 			"Data",
 			cb[0]["fieldname"] if columns else "uae_legal_registration_id",
-			depends_on="eval:doc.uae_legal_registration_type=='Trade License'",
+			depends_on=depends_on("doc.uae_legal_registration_type=='Trade License'"),
 			mandatory_depends_on="eval:doc.uae_legal_registration_type=='Trade License'",
 		),
 		_field(
@@ -324,7 +354,7 @@ def _legal_registration_fields(insert_after, columns=False):
 			"Link",
 			"uae_licence_authority",
 			options="Country",
-			depends_on="eval:doc.uae_legal_registration_type=='Passport'",
+			depends_on=depends_on("doc.uae_legal_registration_type=='Passport'"),
 			mandatory_depends_on="eval:doc.uae_legal_registration_type=='Passport'",
 		),
 	]
@@ -360,17 +390,59 @@ CUSTOM_FIELDS = {
 		_field("uae_customer_name_in_arabic", "Customer Name in Arabic", "Data", "customer_name"),
 		# One section in the Tax tab, after its last field, so no existing field is swallowed.
 		_field("uae_vat_section", "UAE Compliance", "Section Break", "tax_withholding_category"),
-		_field("uae_trn", "TRN", "Data", "uae_vat_section"),
-		_field("uae_tin", "TIN (Peppol)", "Data", "uae_trn"),
 		_field(
 			"uae_buyer_category",
 			"Buyer Category",
 			"Select",
-			"uae_tin",
+			"uae_vat_section",
 			options=BUYER_CATEGORY_SELECT_OPTIONS,
+			reqd=1,
 		),
-		_field("uae_cb_vat", "", "Column Break", "uae_buyer_category"),
-		*_legal_registration_fields("uae_cb_vat", columns=True),
+		_field(
+			"uae_is_vat_registered",
+			"VAT Registered",
+			"Select",
+			"uae_buyer_category",
+			options=YES_NO_SELECT_OPTIONS,
+			depends_on=f"eval:{_BUSINESS_BUYER}",
+			mandatory_depends_on=f"eval:{_BUSINESS_BUYER}",
+		),
+		_field(
+			"uae_trn",
+			"TRN",
+			"Data",
+			"uae_is_vat_registered",
+			depends_on="eval:doc.uae_is_vat_registered=='Yes'",
+			mandatory_depends_on="eval:doc.uae_is_vat_registered=='Yes'",
+		),
+		_field(
+			"uae_is_peppol_registered",
+			"Peppol Registered",
+			"Select",
+			"uae_trn",
+			options=YES_NO_SELECT_OPTIONS,
+			depends_on=f"eval:{_BUSINESS_BUYER}",
+			mandatory_depends_on=f"eval:{_BUSINESS_BUYER}",
+		),
+		_field(
+			"uae_tin",
+			"TIN (Peppol)",
+			"Data",
+			"uae_is_peppol_registered",
+			depends_on="eval:doc.uae_is_peppol_registered=='Yes'",
+			mandatory_depends_on="eval:doc.uae_is_peppol_registered=='Yes'",
+		),
+		_field(
+			"uae_is_export_customer",
+			"Export Customer",
+			"Select",
+			"uae_tin",
+			options=YES_NO_SELECT_OPTIONS,
+			depends_on=f"eval:{_UNREGISTERED_BUYER}",
+			mandatory_depends_on=f"eval:{_UNREGISTERED_BUYER}",
+		),
+		_field("uae_cb_vat", "", "Column Break", "uae_is_export_customer"),
+		*_legal_registration_fields("uae_cb_vat", columns=True, customer=True),
 	],
 	"Supplier": [
 		_field("uae_supplier_name_in_arabic", "Supplier Name in Arabic", "Data", "supplier_name"),
