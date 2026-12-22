@@ -96,16 +96,6 @@ frappe.query_reports["UAE Purchase Reconciliation"] = {
 		);
 
 		report.page.add_inner_button(
-			__("Create Purchase Document"),
-			() => {
-				const rows = selected().filter((r) => r.received && !r.invoice);
-				if (rows.length !== 1) return frappe.msgprint(__("Select one Only Received row."));
-				open_purchase_invoice_dialog(rows[0].received, refresh);
-			},
-			__("Actions")
-		);
-
-		report.page.add_inner_button(
 			__("Unlink"),
 			() => {
 				const logs = selected()
@@ -113,6 +103,16 @@ frappe.query_reports["UAE Purchase Reconciliation"] = {
 					.map((r) => r.received);
 				if (!logs.length) return frappe.msgprint(__("Select linked rows."));
 				call("unlink_documents", { logs }, refresh);
+			},
+			__("Actions")
+		);
+
+		report.page.add_inner_button(
+			__("Record Purchase"),
+			() => {
+				const rows = selected().filter((r) => r.received && !r.invoice);
+				if (rows.length !== 1) return frappe.msgprint(__("Select one Only Received row."));
+				open_purchase_invoice_dialog(rows[0].received, refresh);
 			},
 			__("Actions")
 		);
@@ -146,6 +146,17 @@ frappe.query_reports["UAE Purchase Reconciliation"] = {
 			},
 			__("Actions")
 		);
+
+		// Link and Unlink match documents, Record Purchase makes one, Ignore and Restore Ignored
+		// set documents aside. A line separates the groups.
+		const menu = report.page.inner_toolbar.find(
+			'.inner-group-button[data-label="Actions"] .dropdown-menu'
+		);
+		for (const label of [__("Record Purchase"), __("Ignore")]) {
+			menu.find(`a[data-label="${encodeURIComponent(label)}"]`).before(
+				'<div class="dropdown-divider"></div>'
+			);
+		}
 	},
 };
 
@@ -163,7 +174,7 @@ function open_purchase_invoice_dialog(log, done) {
 
 function show_dialog(log, defaults, done) {
 	const dialog = new frappe.ui.Dialog({
-		title: __("Create Purchase Document from {0}", [log]),
+		title: __("Record Purchase from {0}", [log]),
 		size: "extra-large",
 		fields: [
 			{
@@ -197,6 +208,11 @@ function show_dialog(log, defaults, done) {
 				options: "Supplier",
 				default: defaults.supplier,
 				reqd: 1,
+				// The order is of the supplier, so another supplier leaves it behind.
+				onchange: () => {
+					const order = dialog.get_value("purchase_order");
+					if (order) dialog.set_value("purchase_order", "");
+				},
 			},
 			{
 				fieldname: "sender",
@@ -411,22 +427,37 @@ function show_dialog(log, defaults, done) {
 function starting_rows(defaults) {
 	if (!(defaults.lines || []).length) return [{ qty: 1, rate: defaults.taxable }];
 	return defaults.lines.map((line) => ({
-		einvoice_item: `${line.description} (${format_number(line.qty)} × ${format_number(line.rate)})`,
+		einvoice_item: `${line.description} (${format_number(line.qty)} × ${format_number(
+			line.rate
+		)})`,
 		qty: Math.abs(line.qty) || 1,
 		rate: line.rate,
 	}));
 }
 
 function load_order_items(dialog) {
-	const order = dialog.get_value("purchase_order");
-	// A new order invalidates the links to the old one.
-	set_rows(dialog, "items", (dialog.get_value("items") || []).map((r) => ({ ...r, po_row: "", po_link: "" })));
-	if (!order) return set_rows(dialog, "po_items", []);
+	const order = dialog.get_value("purchase_order") || "";
+	// The field also reports a change that is none, which must not undo the links.
+	if (order === (dialog.loaded_order || "")) return;
+
+	dialog.loaded_order = order;
+	// A new order invalidates the links to the old one, and its rows are not the new one's.
+	const items = dialog.get_value("items") || [];
+	set_rows(
+		dialog,
+		"items",
+		items.map((r) => ({ ...r, po_row: "", po_link: "" }))
+	);
+	set_rows(dialog, "po_items", []);
+	if (!order) return;
 
 	frappe.call({
 		method: "frappe.client.get",
 		args: { doctype: "Purchase Order", name: order },
-		callback: (r) =>
+		callback: (r) => {
+			// A slower answer for an order that is no longer chosen is dropped.
+			if (!r || !r.message || dialog.loaded_order !== order) return;
+
 			set_rows(
 				dialog,
 				"po_items",
@@ -438,7 +469,8 @@ function load_order_items(dialog) {
 					rate: line.rate,
 					linked_to: "",
 				}))
-			),
+			);
+		},
 	});
 }
 
@@ -467,7 +499,10 @@ function link_selected_rows(dialog) {
 	const clash = from.find((row, i) => row.item_code && row.item_code !== to[i].item_code);
 	if (clash) {
 		return frappe.msgprint(
-			__("{0} cannot be linked to a row of {1}.", [clash.item_code, to[from.indexOf(clash)].item_code])
+			__("{0} cannot be linked to a row of {1}.", [
+				clash.item_code,
+				to[from.indexOf(clash)].item_code,
+			])
 		);
 	}
 
@@ -488,12 +523,16 @@ function link_selected_rows(dialog) {
 function unlink_selected_rows(dialog) {
 	const chosen = selected_names(dialog, "items");
 	const items = dialog.get_value("items") || [];
-	items.filter((r) => chosen.has(r.name)).forEach((r) => Object.assign(r, { po_row: "", po_link: "" }));
+	items
+		.filter((r) => chosen.has(r.name))
+		.forEach((r) => Object.assign(r, { po_row: "", po_link: "" }));
 	refresh_links(dialog, items);
 }
 
 function refresh_links(dialog, items) {
-	const row_numbers = Object.fromEntries(items.filter((r) => r.po_row).map((r) => [r.po_row, r.idx]));
+	const row_numbers = Object.fromEntries(
+		items.filter((r) => r.po_row).map((r) => [r.po_row, r.idx])
+	);
 	set_rows(dialog, "items", items);
 	set_rows(
 		dialog,
@@ -533,9 +572,6 @@ function open_in_new_tab(name, document_type) {
 	const url = frappe.urllib.get_full_url(`/app/${route}/${encodeURIComponent(name)}`);
 	// Browsers may block a tab opened after a server call; then the link is shown instead.
 	if (!window.open(url, "_blank")) {
-		frappe.msgprint(
-			`<a href="${url}" target="_blank">${name}</a>`,
-			__("Draft Created")
-		);
+		frappe.msgprint(`<a href="${url}" target="_blank">${name}</a>`, __("Draft Created"));
 	}
 }

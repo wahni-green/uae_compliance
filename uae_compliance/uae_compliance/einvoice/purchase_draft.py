@@ -26,7 +26,8 @@ ORDER_FIELDS = {
 @frappe.whitelist()
 def get_draft_defaults(log: str) -> dict:
 	"""What the dialog shows for a received e-invoice. Raises when no invoice can be made from it."""
-	received = _get_creatable_log(log, INVOICE)
+	# The duplicate check waits for the document type, which the user chooses in the dialog.
+	received = _get_creatable_log(log)
 	return {
 		"company": received.company,
 		"supplier": received.supplier,
@@ -75,6 +76,9 @@ def create_purchase_invoice(
 		for row in items
 	]
 	if purchase_order:
+		if is_return:
+			frappe.throw(_("A return cannot be linked to a Purchase Order."))
+
 		_link_to_order(rows, purchase_order, supplier, received.company, document_type)
 
 	for row in rows:
@@ -104,10 +108,8 @@ def create_purchase_invoice(
 
 
 def inherit_from_receipt(doc, method=None) -> None:
-	"""A Purchase Invoice made from a Purchase Receipt of a received e-invoice belongs to it too."""
-	if doc.get(DRAFT_FIELD):
-		return
-
+	"""A Purchase Invoice made from Purchase Receipts of one received e-invoice belongs to it too. It
+	follows its receipts when they change; an invoice made without receipts keeps what it has."""
 	receipts = {row.purchase_receipt for row in doc.items if row.get("purchase_receipt")}
 	if not receipts:
 		return
@@ -119,13 +121,13 @@ def inherit_from_receipt(doc, method=None) -> None:
 		)
 		if log
 	}
-	if len(logs) == 1:
-		doc.set(DRAFT_FIELD, logs.pop())
+	doc.set(DRAFT_FIELD, logs.pop() if len(logs) == 1 else None)
 
 
 def _link_to_order(rows: list[dict], purchase_order: str, supplier: str, company: str, document_type: str):
 	"""Set the Purchase Order and its row on each row. A row the user linked to a row of the order
 	keeps it; the others take the order's free rows of the same item in turn."""
+	frappe.has_permission("Purchase Order", "read", purchase_order, throw=True)
 	order = frappe.get_doc("Purchase Order", purchase_order)
 	if (order.supplier, order.company, order.docstatus) != (supplier, company, 1):
 		frappe.throw(
@@ -184,7 +186,7 @@ def link_on_submit(doc, method=None) -> None:
 	recon.set_link(log, doc.name, recon.MATCH_MANUAL)
 
 
-def _get_creatable_log(log: str, document_type: str = INVOICE):
+def _get_creatable_log(log: str, document_type: str | None = None):
 	received = frappe.get_doc(recon.LOG, log)
 	if received.direction != DIRECTION_INBOUND:
 		frappe.throw(_("{0} is not a received e-invoice.").format(log))
@@ -201,7 +203,7 @@ def _get_creatable_log(log: str, document_type: str = INVOICE):
 	if received.recon_action:
 		frappe.throw(_("{0} is ignored. Restore it first.").format(log))
 
-	draft = frappe.db.get_value(document_type, {DRAFT_FIELD: log, "docstatus": ("<", 2)})
+	draft = document_type and frappe.db.get_value(document_type, {DRAFT_FIELD: log, "docstatus": ("<", 2)})
 	if draft:
 		frappe.throw(
 			_("{0} already has the {1} {2}.").format(

@@ -150,6 +150,33 @@ class TestPurchaseDraft(ReconciliationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.create(self.received(number="INV-3"), purchase_order=order.name)
 
+	def test_a_return_is_not_linked_to_a_purchase_order(self):
+		log = self.received(kind="Credit Note", taxable=-1000, tax=-50)
+		with self.assertRaises(frappe.ValidationError):
+			self.create(log, purchase_order="PO-ANY")
+
+	def test_an_invoice_draft_does_not_stop_a_receipt(self):
+		log = self.received()
+		self.create(log)
+
+		self.assertEqual(draft.get_draft_defaults(log.name)["bill_no"], log.document_number)
+		self.create(log, document_type="Purchase Receipt")
+
+	def test_a_price_quoted_for_many_units_is_divided(self):
+		xml = (
+			'<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" '
+			'xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" '
+			'xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">'
+			"<cac:InvoiceLine><cbc:InvoicedQuantity>200</cbc:InvoicedQuantity>"
+			"<cbc:LineExtensionAmount>200</cbc:LineExtensionAmount>"
+			"<cac:Item><cbc:Name>Bolt</cbc:Name></cac:Item>"
+			"<cac:Price><cbc:PriceAmount>100</cbc:PriceAmount><cbc:BaseQuantity>100</cbc:BaseQuantity></cac:Price>"
+			"</cac:InvoiceLine></Invoice>"
+		)
+		lines = draft.get_draft_defaults(self.received(xml=xml).name)["lines"]
+
+		self.assertEqual(lines, [{"description": "Bolt", "qty": 200, "rate": 1, "amount": 200}])
+
 	def test_the_lines_of_the_e_invoice_are_given(self):
 		payload = frappe.as_json(
 			{

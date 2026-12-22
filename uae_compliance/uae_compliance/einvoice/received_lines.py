@@ -19,6 +19,11 @@ def get_received_lines(received) -> list[dict]:
 	return _lines_of_model(received.payload)
 
 
+def _unit_price(price, base) -> float:
+	"""A price is quoted for `base` units, one when it is not given."""
+	return flt(price) / (flt(base) or 1)
+
+
 def _lines_of_xml(xml: str) -> list[dict]:
 	try:
 		root = etree.fromstring(xml.encode())
@@ -31,7 +36,9 @@ def _lines_of_xml(xml: str) -> list[dict]:
 			{
 				"description": _text(line, "cac:Item/cbc:Name") or _text(line, "cac:Item/cbc:Description"),
 				"qty": flt(_text(line, "cbc:InvoicedQuantity | cbc:CreditedQuantity")),
-				"rate": flt(_text(line, "cac:Price/cbc:PriceAmount")),
+				"rate": _unit_price(
+					_text(line, "cac:Price/cbc:PriceAmount"), _text(line, "cac:Price/cbc:BaseQuantity")
+				),
 				"amount": flt(_text(line, "cbc:LineExtensionAmount")),
 			}
 		)
@@ -55,6 +62,9 @@ def _kgrn_line(row: dict) -> dict:
 	return {
 		"description": item.get("InvoiceLine.Name") or item.get("InvoiceLine.Description") or "",
 		"qty": flt(quantity.get("InvoiceLine.Quantity")),
-		"rate": flt((item.get("PriceDetails") or {}).get("ItemNetPrice")),
+		"rate": _unit_price(
+			(item.get("PriceDetails") or {}).get("ItemNetPrice"),
+			(item.get("PriceDetails") or {}).get("ItemPriceBaseQuantity"),
+		),
 		"amount": flt((row.get("LineExtensionAmount") or {}).get("InvoiceLine.InvoiceLineNetAmount")),
 	}
