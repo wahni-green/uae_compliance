@@ -108,6 +108,14 @@ class TestPurchaseDraft(ReconciliationTestCase):
 		invoice.insert()
 		self.assertEqual(invoice.uae_received_einvoice, log.name)
 
+	def test_a_reference_set_on_the_draft_survives_receipts_without_one(self):
+		log = self.received()
+		doc = self.create(log)
+		doc.items[0].purchase_receipt = "A-RECEIPT-WITHOUT-REFERENCE"
+		draft.inherit_from_receipt(doc)
+
+		self.assertEqual(doc.uae_received_einvoice, log.name)
+
 	def test_the_rows_are_linked_to_the_purchase_order(self):
 		order = frappe.get_doc(
 			{

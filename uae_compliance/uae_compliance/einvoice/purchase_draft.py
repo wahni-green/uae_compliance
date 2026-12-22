@@ -108,20 +108,34 @@ def create_purchase_invoice(
 
 
 def inherit_from_receipt(doc, method=None) -> None:
-	"""A Purchase Invoice made from Purchase Receipts of one received e-invoice belongs to it too. It
-	follows its receipts when they change; an invoice made without receipts keeps what it has."""
-	receipts = {row.purchase_receipt for row in doc.items if row.get("purchase_receipt")}
-	if not receipts:
+	"""A Purchase Invoice made from a Purchase Receipt of a received e-invoice belongs to it too. A
+	reference taken from a receipt is dropped when that receipt leaves the invoice; one the user set
+	on a draft made by Record Purchase is kept."""
+	current = doc.get(DRAFT_FIELD)
+	logs = _receipt_logs(doc.items)
+	if len(logs) == 1:
+		doc.set(DRAFT_FIELD, next(iter(logs)))
 		return
 
-	logs = {
+	before = doc.get_doc_before_save()
+	inherited = _receipt_logs(before.items) if before else set()
+	if current and current in inherited and current not in logs:
+		doc.set(DRAFT_FIELD, None)
+
+
+def _receipt_logs(items) -> set[str]:
+	"""The e-invoices of the Purchase Receipts the rows are made from."""
+	receipts = {row.purchase_receipt for row in items if row.get("purchase_receipt")}
+	if not receipts:
+		return set()
+
+	return {
 		log
 		for log in frappe.get_all(
 			RECEIPT, filters={"name": ("in", list(receipts)), "docstatus": ("<", 2)}, pluck=DRAFT_FIELD
 		)
 		if log
 	}
-	doc.set(DRAFT_FIELD, logs.pop() if len(logs) == 1 else None)
 
 
 def _link_to_order(rows: list[dict], purchase_order: str, supplier: str, company: str, document_type: str):
