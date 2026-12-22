@@ -297,7 +297,10 @@ doc_events = {
 		"before_cancel": "uae_compliance.uae_compliance.einvoice.pipeline.guard_cancellation",
 	},
 	"Purchase Invoice": {
-		"validate": "uae_compliance.uae_compliance.overrides.purchase_invoice.validate",
+		"validate": [
+			"uae_compliance.uae_compliance.overrides.purchase_invoice.validate",
+			"uae_compliance.uae_compliance.einvoice.purchase_draft.inherit_from_receipt",
+		],
 		"on_submit": "uae_compliance.uae_compliance.einvoice.purchase_draft.link_on_submit",
 		"on_cancel": "uae_compliance.uae_compliance.einvoice.reconciliation.release_cancelled_invoice",
 	},
