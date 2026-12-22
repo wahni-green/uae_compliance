@@ -3,7 +3,7 @@
 
 [post_model_sync]
 # Patches added to this section will be executed after doctypes are migrated
-execute:from uae_compliance.uae_compliance.setup import create_custom_fields; create_custom_fields() #37
+execute:from uae_compliance.uae_compliance.setup import create_custom_fields; create_custom_fields() #38
 execute:from uae_compliance.uae_compliance.setup import create_designated_zones; create_designated_zones() #1
 execute:from uae_compliance.uae_compliance.setup import create_excise_rates; create_excise_rates() #1
 execute:from uae_compliance.uae_compliance.setup import create_exemption_reasons; create_exemption_reasons() #1
@@ -18,3 +18,4 @@ uae_compliance.patches.v1.remove_item_vat_category
 uae_compliance.patches.v1.merge_uae_sections
 uae_compliance.patches.v1.merge_item_hsn_sac_code
 uae_compliance.patches.v1.merge_einvoice_settings
+uae_compliance.patches.v1.remove_customer_legal_column
