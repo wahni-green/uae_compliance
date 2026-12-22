@@ -134,3 +134,14 @@ class TestCustomerIdentifiers(FrappeTestCase):
 		)
 		customer.insert()
 		self.assertFalse(customer.uae_is_export_customer)
+
+	def test_a_business_changed_to_a_consumer_needs_no_identifiers(self):
+		customer = self.customer(
+			uae_is_vat_registered="Yes",
+			uae_trn="100123456789003",
+			uae_is_peppol_registered="Yes",
+			uae_tin="1234567890",
+		).insert()
+		customer.uae_buyer_category = "B2C"
+		customer.uae_trn = customer.uae_tin = ""
+		customer.save()

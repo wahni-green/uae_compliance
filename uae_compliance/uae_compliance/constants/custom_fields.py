@@ -307,17 +307,19 @@ YES_NO_SELECT_OPTIONS = "\nYes\nNo"
 
 
 def _legal_registration_fields(insert_after, customer=False):
-	"""`customer` shows the fields for a business buyer only and asks for them when the buyer is on
-	neither register and is not abroad."""
-	shown = f"eval:{_BUSINESS_BUYER}" if customer else None
+	"""`customer` shows the fields for a business buyer, and for any customer that already has a
+	registration so that it can be repaired, and asks for them when the buyer is on neither register
+	and is not abroad."""
+	shown = (
+		f"eval:({_BUSINESS_BUYER}) || doc.uae_legal_registration_type || doc.uae_legal_registration_id"
+		if customer
+		else None
+	)
 	type_condition = "doc.uae_legal_registration_id"
 	id_condition = None
 	if customer:
 		type_condition = f"{type_condition} || ({_UNIDENTIFIED_BUYER})"
 		id_condition = f"eval:{_UNIDENTIFIED_BUYER}"
-
-	def depends_on(condition):
-		return f"eval:({_BUSINESS_BUYER}) && {condition}" if customer else f"eval:{condition}"
 
 	return [
 		_field(
@@ -342,7 +344,7 @@ def _legal_registration_fields(insert_after, customer=False):
 			"Licence Issuing Authority",
 			"Data",
 			"uae_legal_registration_id",
-			depends_on=depends_on("doc.uae_legal_registration_type=='Trade License'"),
+			depends_on="eval:doc.uae_legal_registration_type=='Trade License'",
 			mandatory_depends_on="eval:doc.uae_legal_registration_type=='Trade License'",
 		),
 		_field(
@@ -351,7 +353,7 @@ def _legal_registration_fields(insert_after, customer=False):
 			"Link",
 			"uae_licence_authority",
 			options="Country",
-			depends_on=depends_on("doc.uae_legal_registration_type=='Passport'"),
+			depends_on="eval:doc.uae_legal_registration_type=='Passport'",
 			mandatory_depends_on="eval:doc.uae_legal_registration_type=='Passport'",
 		),
 	]
@@ -409,8 +411,8 @@ CUSTOM_FIELDS = {
 			"TRN",
 			"Data",
 			"uae_is_vat_registered",
-			depends_on="eval:doc.uae_is_vat_registered=='Yes'",
-			mandatory_depends_on="eval:doc.uae_is_vat_registered=='Yes'",
+			depends_on=f"eval:({_BUSINESS_BUYER}) && doc.uae_is_vat_registered=='Yes'",
+			mandatory_depends_on=f"eval:({_BUSINESS_BUYER}) && doc.uae_is_vat_registered=='Yes'",
 		),
 		_field("uae_cb_vat", "", "Column Break", "uae_trn"),
 		_field(
@@ -427,8 +429,8 @@ CUSTOM_FIELDS = {
 			"TIN (Peppol)",
 			"Data",
 			"uae_is_peppol_registered",
-			depends_on="eval:doc.uae_is_peppol_registered=='Yes'",
-			mandatory_depends_on="eval:doc.uae_is_peppol_registered=='Yes'",
+			depends_on=f"eval:({_BUSINESS_BUYER}) && doc.uae_is_peppol_registered=='Yes'",
+			mandatory_depends_on=f"eval:({_BUSINESS_BUYER}) && doc.uae_is_peppol_registered=='Yes'",
 		),
 		_field(
 			"uae_is_export_customer",
