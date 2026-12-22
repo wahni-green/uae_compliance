@@ -55,7 +55,11 @@ class TestScope(PipelineTestCase):
 		enqueue.assert_not_called()
 
 	def test_sales_to_individuals_are_out_of_scope(self):
-		frappe.db.set_value("Customer", "_Test UAE Customer", "customer_type", "Individual")
+		# A customer saved before the Buyer Category was mandatory has none, so its type decides.
+		self.addCleanup(frappe.db.set_value, "Customer", "_Test UAE Customer", "uae_buyer_category", "B2B")
+		frappe.db.set_value(
+			"Customer", "_Test UAE Customer", {"customer_type": "Individual", "uae_buyer_category": ""}
+		)
 		doc, enqueue = self.submit()
 
 		self.assertIsNone(self.log_of(doc))

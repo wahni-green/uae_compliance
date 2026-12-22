@@ -309,7 +309,7 @@ class TestCustomerAddressRequired(FrappeTestCase):
 		make_item("_Test Std Item")
 		self.walk_in = make_customer("_Test UAE Walk-in Customer")
 		self.registered = make_customer("_Test UAE Registered Customer", trn="100123456789003")
-		self.business = make_customer("_Test UAE Business Customer")
+		self.business = make_customer("_Test UAE Business Customer", category="B2B")
 		self.consumer = make_customer("_Test UAE Consumer Customer")
 		frappe.db.set_value("Customer", self.consumer.name, "customer_type", "Individual")
 

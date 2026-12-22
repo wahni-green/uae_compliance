@@ -31,6 +31,41 @@ def validate_legal_registration(doc) -> None:
 			)
 
 
+def validate_customer_identifiers(doc, method=None) -> None:
+	"""The form enforces these with depends_on; this covers imports and the API. A B2C buyer has no
+	identifiers to ask for."""
+	# The Buyer Category is a mandatory field, which Frappe checks after this.
+	if not doc.get("uae_buyer_category") or doc.uae_buyer_category == "B2C":
+		return
+
+	for fieldname, label in (
+		("uae_is_vat_registered", "VAT Registered"),
+		("uae_is_peppol_registered", "Peppol Registered"),
+	):
+		if not doc.get(fieldname):
+			frappe.throw(_("Set {0}.").format(_(label)), title=_("Buyer Registration"))
+
+	if doc.uae_is_vat_registered == "Yes" and not doc.uae_trn:
+		frappe.throw(_("Set the TRN: the customer is VAT Registered."), title=_("VAT Registration"))
+
+	if doc.uae_is_peppol_registered == "Yes" and not doc.uae_tin:
+		frappe.throw(_("Set the TIN: the customer is Peppol Registered."), title=_("Peppol Registration"))
+
+	if "Yes" in (doc.uae_is_vat_registered, doc.uae_is_peppol_registered):
+		# Only a buyer on neither register is asked, so an old answer would be stale.
+		doc.uae_is_export_customer = ""
+		return
+
+	if not doc.get("uae_is_export_customer"):
+		frappe.throw(_("Set Export Customer."), title=_("Buyer Registration"))
+
+	if doc.uae_is_export_customer == "No" and not doc.uae_legal_registration_id:
+		frappe.throw(
+			_("Set the Legal Registration Type and ID: the customer is not registered for VAT or Peppol."),
+			title=_("Legal Registration"),
+		)
+
+
 def warn_individual_with_business_category(doc, method=None) -> None:
 	if doc.customer_type == "Individual" and doc.get("uae_buyer_category") in ("B2B", "B2G"):
 		frappe.msgprint(
