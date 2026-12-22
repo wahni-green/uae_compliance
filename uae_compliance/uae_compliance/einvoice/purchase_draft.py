@@ -108,18 +108,23 @@ def create_purchase_invoice(
 
 
 def inherit_from_receipt(doc, method=None) -> None:
-	"""A Purchase Invoice made from a Purchase Receipt of a received e-invoice belongs to it too. A
-	reference taken from a receipt is dropped when that receipt leaves the invoice; one the user set
-	on a draft made by Record Purchase is kept."""
+	"""A Purchase Invoice made from a Purchase Receipt of a received e-invoice belongs to it too.
+	Receipts of different e-invoices leave it with none, as it matches no one of them; the invoice
+	can be linked by hand. A reference taken from a receipt is dropped when that receipt leaves the
+	invoice; one the user set on a draft made by Record Purchase is kept otherwise."""
 	current = doc.get(DRAFT_FIELD)
 	logs = _receipt_logs(doc.items)
 	if len(logs) == 1:
 		doc.set(DRAFT_FIELD, next(iter(logs)))
 		return
 
+	if len(logs) > 1:
+		doc.set(DRAFT_FIELD, None)
+		return
+
 	before = doc.get_doc_before_save()
 	inherited = _receipt_logs(before.items) if before else set()
-	if current and current in inherited and current not in logs:
+	if current and current in inherited:
 		doc.set(DRAFT_FIELD, None)
 
 

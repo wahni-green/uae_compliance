@@ -116,6 +116,19 @@ class TestPurchaseDraft(ReconciliationTestCase):
 
 		self.assertEqual(doc.uae_received_einvoice, log.name)
 
+	def test_receipts_of_different_e_invoices_leave_the_invoice_unmatched(self):
+		first, second = self.received(), self.received(number="INV-2")
+		receipts = [self.create(log, document_type="Purchase Receipt") for log in (first, second)]
+		invoice = self.create(first)
+		invoice.items = []
+		for receipt in receipts:
+			invoice.append("items", {"item_code": "_Test Print Item", "qty": 1, "rate": 1000})
+			invoice.items[-1].purchase_receipt = receipt.name
+
+		draft.inherit_from_receipt(invoice)
+
+		self.assertFalse(invoice.uae_received_einvoice)
+
 	def test_the_rows_are_linked_to_the_purchase_order(self):
 		order = frappe.get_doc(
 			{
