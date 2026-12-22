@@ -552,6 +552,17 @@ CUSTOM_FIELDS = {
 			no_copy=1,
 		),
 	],
+	"Purchase Receipt": [
+		_field(
+			"uae_received_einvoice",
+			"Received E-Invoice",
+			"Link",
+			"supplier_delivery_note",
+			options="UAE E-Invoice Log",
+			read_only=1,
+			no_copy=1,
+		),
+	],
 	"Sales Invoice Item": [
 		_field(
 			"uae_margin_purchase_price",

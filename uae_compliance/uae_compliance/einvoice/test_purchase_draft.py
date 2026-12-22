@@ -17,7 +17,7 @@ class TestPurchaseDraft(ReconciliationTestCase):
 
 	def create(self, log, **kwargs):
 		name = draft.create_purchase_invoice(log.name, self.supplier, self.items, **kwargs)
-		return frappe.get_doc("Purchase Invoice", name)
+		return frappe.get_doc(kwargs.get("document_type", "Purchase Invoice"), name)
 
 	def test_the_draft_takes_its_header_from_the_e_invoice(self):
 		log = self.received(number="INV-77")
@@ -92,6 +92,84 @@ class TestPurchaseDraft(ReconciliationTestCase):
 		doc.submit()
 
 		self.assertEqual(self.log_of(log).link_name, other.name)
+
+	def test_a_receipt_can_be_made_and_the_invoice_of_it_belongs_to_the_e_invoice(self):
+		from erpnext.stock.doctype.purchase_receipt.purchase_receipt import make_purchase_invoice
+
+		log = self.received()
+		receipt = self.create(log, document_type="Purchase Receipt")
+		self.assertEqual(receipt.uae_received_einvoice, log.name)
+		# The receipt does not stop an invoice, but a second receipt is refused.
+		with self.assertRaises(frappe.ValidationError):
+			self.create(log, document_type="Purchase Receipt")
+
+		receipt.submit()
+		invoice = make_purchase_invoice(receipt.name)
+		invoice.insert()
+		self.assertEqual(invoice.uae_received_einvoice, log.name)
+
+	def test_the_rows_are_linked_to_the_purchase_order(self):
+		order = frappe.get_doc(
+			{
+				"doctype": "Purchase Order",
+				"company": self.company,
+				"supplier": self.supplier,
+				"schedule_date": self.today,
+				"items": [{"item_code": "_Test Print Item", "qty": 1, "rate": 1000}],
+			}
+		).insert()
+		order.submit()
+
+		doc = self.create(self.received(), purchase_order=order.name)
+		self.assertEqual(
+			(doc.items[0].purchase_order, doc.items[0].po_detail), (order.name, order.items[0].name)
+		)
+
+		self.items = [{"item_code": "_Test Item", "qty": 1, "rate": 1000}]
+		with self.assertRaises(frappe.ValidationError):
+			self.create(self.received(number="INV-2"), purchase_order=order.name)
+
+	def test_a_row_linked_by_the_user_takes_that_row_of_a_repeated_item(self):
+		order = frappe.get_doc(
+			{
+				"doctype": "Purchase Order",
+				"company": self.company,
+				"supplier": self.supplier,
+				"schedule_date": self.today,
+				"items": [{"item_code": "_Test Print Item", "qty": 1, "rate": 1000}] * 2,
+			}
+		).insert()
+		order.submit()
+		self.items = [{**self.items[0], "po_row": order.items[1].name}]
+
+		doc = self.create(self.received(), purchase_order=order.name)
+		self.assertEqual(doc.items[0].po_detail, order.items[1].name)
+
+		# The same row cannot be taken twice.
+		self.items = [{**self.items[0], "po_row": order.items[1].name}] * 2
+		with self.assertRaises(frappe.ValidationError):
+			self.create(self.received(number="INV-3"), purchase_order=order.name)
+
+	def test_the_lines_of_the_e_invoice_are_given(self):
+		payload = frappe.as_json(
+			{
+				"document": {
+					"InvoiceLine": [
+						{
+							"InvoiceLine.InvoicedQuantity": {"InvoiceLine.Quantity": "2"},
+							"LineExtensionAmount": {"InvoiceLine.InvoiceLineNetAmount": 200},
+							"InvoiceLine.LineItem": {
+								"InvoiceLine.Name": "Widget",
+								"PriceDetails": {"ItemNetPrice": 100},
+							},
+						}
+					]
+				}
+			}
+		)
+		lines = draft.get_draft_defaults(self.received(payload=payload).name)["lines"]
+
+		self.assertEqual(lines, [{"description": "Widget", "qty": 2, "rate": 100, "amount": 200}])
 
 	def vat_row(self):
 		return {
