@@ -108,7 +108,7 @@ def set_default_settings() -> None:
 			frappe.db.set_single_value("UAE Compliance Settings", fieldname, value)
 
 	# These can be 0 on purpose, so only a value that was never stored gets the default.
-	for fieldname, value in {"retry_limit": 5, "require_hsn_sac_code": 1}.items():
+	for fieldname, value in {"retry_limit": 5}.items():
 		if not frappe.db.exists("Singles", {"doctype": "UAE Compliance Settings", "field": fieldname}):
 			frappe.db.set_single_value("UAE Compliance Settings", fieldname, value)
 

@@ -7,7 +7,6 @@ CHILD = "UAE E-Invoice Company Setting"
 FIELDS = {
 	"retry_limit": 5,
 	"block_cancellation_after_attempt": 0,
-	"require_hsn_sac_code": 1,
 	"exclude_intra_vat_group": 0,
 	"intra_group_grace_end": None,
 }

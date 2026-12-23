@@ -9,7 +9,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import flt
 from lxml import etree
 
 from uae_compliance.uae_compliance.constants.pint_ae import (
@@ -192,12 +192,6 @@ def _check_parties(xml) -> list[str]:
 	return errors
 
 
-def _require_hsn_sac_code() -> bool:
-	"""PINT AE makes the classification codes optional, so the check is a setting."""
-	value = frappe.db.get_single_value("UAE Compliance Settings", "require_hsn_sac_code")
-	return True if value is None else bool(cint(value))
-
-
 def _check_lines(xml, line_tag: str, is_credit_note: bool) -> list[str]:
 	errors = []
 	lines = _x(xml, f"cac:{line_tag}")
@@ -206,7 +200,6 @@ def _check_lines(xml, line_tag: str, is_credit_note: bool) -> list[str]:
 
 	quantity_tag = "CreditedQuantity" if is_credit_note else "InvoicedQuantity"
 	rate_to_aed = flt(_text(xml, "cac:TaxExchangeRate/cbc:CalculationRate")) or 1
-	require_code = _require_hsn_sac_code()
 	for line in lines:
 		number = _text(line, "cbc:ID")
 		quantity = flt(_text(line, f"cbc:{quantity_tag}"))
@@ -244,13 +237,18 @@ def _check_lines(xml, line_tag: str, is_credit_note: bool) -> list[str]:
 		item_type = _text(line, "cac:Item/cac:CommodityClassification/cbc:CommodityCode")
 		hs_codes = _x(line, "cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode[@listID='HS']")
 		sac_codes = _x(line, "cac:Item/cac:AdditionalItemIdentification/cbc:ID[@schemeID='SAC']")
-		if require_code:
-			if item_type in ("G", "B") and not hs_codes:
-				errors.append(_("Line {0}: goods need an HS code (HSN/SAC Code on the Item).").format(number))
-			if item_type in ("S", "B") and not sac_codes:
-				errors.append(
-					_("Line {0}: services need a service accounting code on the Item.").format(number)
+		# IBR-184-AE to IBR-186-AE: goods need an HS code, services a service accounting code, and a
+		# line of both either one. A line without an item type needs neither.
+		if item_type == "G" and not hs_codes:
+			errors.append(_("Line {0}: goods need an HS code (HSN/SAC Code on the Item).").format(number))
+		if item_type == "S" and not sac_codes:
+			errors.append(_("Line {0}: services need a service accounting code on the Item.").format(number))
+		if item_type == "B" and not (hs_codes or sac_codes):
+			errors.append(
+				_("Line {0}: goods and services need an HS code or a service accounting code on the Item.").format(
+					number
 				)
+			)
 
 		if category != "E":
 			extension_tax = _text(line, "cac:ItemPriceExtension/cac:TaxTotal/cbc:TaxAmount")

@@ -374,7 +374,7 @@ class PintAEBuilder:
 			"name": (row.item_name or row.item_code)[:200],
 			"description": (row.description or row.item_name or row.item_code)[:2000],
 			"item_type": item_type,
-			"item_type_code": ITEM_TYPE_CODES[item_type],
+			"item_type_code": ITEM_TYPE_CODES.get(item_type),
 			"hs_code": hsn_sac_code if item_type in ("Goods", "Both") else None,
 			"sac_code": hsn_sac_code if item_type in ("Services", "Both") else None,
 			"quantity": line["qty"],
@@ -928,19 +928,21 @@ class PintAEBuilder:
 			identification = _add(item, "cac", "AdditionalItemIdentification")
 			_add(identification, "cbc", "ID", sac_code, schemeID="SAC")
 
+		if not (item_type or is_reverse_charge):
+			return
+
 		classification = _add(item, "cac", "CommodityClassification")
 		if is_reverse_charge:
 			_add(classification, "cbc", "NatureCode", self._nature_code(line) or "")
-		_add(classification, "cbc", "CommodityCode", ITEM_TYPE_CODES[item_type])
+		if item_type:
+			_add(classification, "cbc", "CommodityCode", ITEM_TYPE_CODES[item_type])
 		if item_type in ("Goods", "Both") and hs_code:
 			_add(classification, "cbc", "ItemClassificationCode", hs_code, listID="HS")
 
-	def _item_type(self, row) -> str:
-		explicit = frappe.db.get_value("Item", row.item_code, "uae_item_type")
-		if explicit:
-			return explicit
-
-		return "Goods" if frappe.db.get_value("Item", row.item_code, "is_stock_item") else "Services"
+	def _item_type(self, row) -> str | None:
+		"""The item's e-invoice type. PINT AE makes it optional, so an item without one is sent
+		without a type rather than guessed from its stock setting."""
+		return frappe.db.get_value("Item", row.item_code, "uae_item_type") or None
 
 
 def _share_in_cents(total: float, weights: list[float]) -> list[float]:

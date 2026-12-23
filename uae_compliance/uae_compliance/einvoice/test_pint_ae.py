@@ -701,13 +701,38 @@ class TestValidators(EInvoiceTestCase):
 		doc = self.invoice([{"item_code": "_Test EInv Goods2", "rate": 100}])
 		self.assertIn("HS code", " ".join(validate_xml(build_xml(doc)[0])))
 
-	def test_hs_code_is_optional_when_the_setting_is_off(self):
+	def test_services_need_a_service_accounting_code(self):
 		from uae_compliance.tests import make_einvoice_item
 
-		make_einvoice_item("_Test EInv Goods3", uae_item_type="Goods", uae_hsn_sac_code=None)
-		doc = self.invoice([{"item_code": "_Test EInv Goods3", "rate": 100}])
-		frappe.db.set_single_value("UAE Compliance Settings", "require_hsn_sac_code", 0)
-		self.assertNotIn("HS code", " ".join(validate_xml(build_xml(doc)[0])))
+		make_einvoice_item("_Test EInv Service2", uae_item_type="Services", uae_hsn_sac_code=None)
+		doc = self.invoice([{"item_code": "_Test EInv Service2", "rate": 100}])
+		self.assertIn("service accounting code", " ".join(validate_xml(build_xml(doc)[0])))
+
+	def test_goods_and_services_need_either_code(self):
+		from uae_compliance.tests import make_einvoice_item
+
+		make_einvoice_item("_Test EInv Both", uae_item_type="Both", uae_hsn_sac_code=None)
+		doc = self.invoice([{"item_code": "_Test EInv Both", "rate": 100}])
+		self.assertIn("HS code or a service accounting code", " ".join(validate_xml(build_xml(doc)[0])))
+
+		frappe.db.set_value("Item", "_Test EInv Both", "uae_hsn_sac_code", "84713000")
+		errors = " ".join(validate_xml(build_xml(doc)[0]))
+		self.assertNotIn("HS code or a service accounting code", errors)
+
+	def test_an_item_without_a_type_is_sent_without_one_and_needs_no_code(self):
+		from uae_compliance.tests import make_einvoice_item
+
+		make_einvoice_item(
+			"_Test EInv Untyped", is_stock_item=1, uae_item_type=None, uae_hsn_sac_code=None
+		)
+		doc = self.invoice([{"item_code": "_Test EInv Untyped", "rate": 100}])
+		xml = build_xml(doc)[0]
+		errors = " ".join(validate_xml(xml))
+
+		self.assertNotIn("HS code", errors)
+		self.assertNotIn("service accounting code", errors)
+		line = _find(etree.fromstring(xml), "cac:InvoiceLine")[0]
+		self.assertEqual(_find(line, "cac:Item/cac:CommodityClassification"), [])
 
 	def test_credit_note_needs_a_reason_code(self):
 		from erpnext.controllers.sales_and_purchase_return import make_return_doc
