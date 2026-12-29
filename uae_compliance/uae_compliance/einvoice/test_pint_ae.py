@@ -118,6 +118,24 @@ class TestBuilder(EInvoiceTestCase):
 		self.assertEqual(_text(xml, "cac:LegalMonetaryTotal/cbc:PayableAmount"), "2100.00")
 		self.assertEqual(summary["payable"], 2100)
 
+	def test_a_negative_rate_line_is_stated_with_a_negative_quantity(self):
+		"""A retention deduction or an advance set-off is entered as a negative rate row. PINT AE
+		forbids a negative item price (rules ibr-027, ibr-028), so the builder must carry the sign on
+		the quantity instead, leaving the price positive."""
+		doc = self.invoice(
+			[
+				{"item_code": "_Test EInv Service", "rate": 1000, "qty": 2},
+				{"item_code": "_Test EInv Service", "rate": -500, "qty": 1},
+			]
+		)
+		xml, _bytes, _summary = self.build(doc)
+
+		line = _find(xml, "cac:InvoiceLine")[1]
+		self.assertEqual(_text(line, "cbc:InvoicedQuantity"), "-1")
+		self.assertEqual(_text(line, "cbc:LineExtensionAmount"), "-500.00")
+		self.assertEqual(_text(line, "cac:Price/cbc:PriceAmount"), "500")
+		self.assertEqual(_text(line, "cac:Price/cac:AllowanceCharge/cbc:BaseAmount"), "500")
+
 	def test_service_line_classification(self):
 		xml, _bytes, _summary = self.build(self.invoice())
 		line = _find(xml, "cac:InvoiceLine")[0]

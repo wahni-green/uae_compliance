@@ -251,6 +251,14 @@ class PintAEBuilder:
 			net_price = flt(net / qty, 6)
 			gross_price = flt(row.get("price_list_rate") or row.rate, 6)
 
+			if net_price < 0:
+				# PINT AE forbids a negative item price (rules ibr-027, ibr-028): a negative line, such
+				# as a retention deduction or an advance set-off, is instead stated through a negative
+				# quantity with a positive price.
+				qty = -qty
+				net_price = -net_price
+				gross_price = -gross_price
+
 			self.lines.append(
 				{
 					"row": row,
