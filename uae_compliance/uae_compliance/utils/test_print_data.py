@@ -3,7 +3,7 @@ import datetime
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from uae_compliance.uae_compliance.utils.print_data import get_issue_order
+from uae_compliance.uae_compliance.utils.print_data import get_issue_order, is_volume_discount_credit_note
 
 
 class TestIssueOrder(FrappeTestCase):
@@ -37,3 +37,15 @@ class TestIssueOrder(FrappeTestCase):
 		)
 
 		self.assertLess(get_issue_order(first), get_issue_order(second))
+
+
+class TestIsVolumeDiscountCreditNote(FrappeTestCase):
+	def test_a_volume_discount_reason_is_recognized(self):
+		self.assertTrue(is_volume_discount_credit_note(frappe._dict(uae_credit_note_reason_code="VD")))
+
+	def test_another_reason_is_not(self):
+		doc = frappe._dict(uae_credit_note_reason_code="DL8.61.1.D")
+		self.assertFalse(is_volume_discount_credit_note(doc))
+
+	def test_no_reason_is_not(self):
+		self.assertFalse(is_volume_discount_credit_note(frappe._dict()))

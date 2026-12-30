@@ -154,6 +154,17 @@ class OmegaOneASP(ASPClient):
 
 	def _make_credit_note(self, model: dict, idempotency_key: str) -> dict:
 		number = model["credit_note"]["preceding_number"]
+		if not number:
+			# A volume discount credit note covers a period, not one invoice (it has no preceding
+			# number): Omega One's API is structured as a credit note against a found invoice, with no
+			# way to post one that stands on its own.
+			raise ProviderRejectedError(
+				_(
+					"Omega One credits a specific invoice: a volume discount credit note, which covers a"
+					" period rather than one invoice, cannot be sent through it."
+				)
+			)
+
 		original = self._find_by_reference(INVOICES, number)
 		if not original:
 			if self._awaits_sending(number):

@@ -185,6 +185,23 @@ class TestPayload(KgrnTestCase):
 			payload["InvoiceLine"][0]["InvoiceLine.InvoicedQuantity"]["InvoiceLine.Quantity"], "1"
 		)
 
+	def test_a_volume_discount_credit_note_has_no_billing_reference(self):
+		"""A volume discount credit note covers a period, not one invoice, so it must carry no Billing
+		Reference at all (rule ibr-055-ae) - not one with an empty ID - even where an Original Invoice
+		happens to be set on the document."""
+		from erpnext.controllers.sales_and_purchase_return import make_return_doc
+
+		original = self.invoice(submit=True)
+		credit = make_return_doc("Sales Invoice", original.name)
+		credit.uae_emirate = "Dubai"
+		credit.uae_credit_note_reason = "Volume discount"
+		credit.uae_credit_note_reason_code = "VD"
+		credit.items[0].qty = -1
+		credit.insert()
+
+		payload = mapping.invoice_payload(self.document(credit).model)
+		self.assertEqual(payload["BillingReference"], [])
+
 	def test_an_invoice_without_a_due_date_is_due_when_issued(self):
 		model = self.document().model
 		model["due_date"] = None

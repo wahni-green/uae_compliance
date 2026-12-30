@@ -231,7 +231,7 @@
 				{% endif %}
 			</td>
 		</tr>
-		{% else %}
+		{% elif not is_volume_discount_credit_note(doc) %}
 		<tr><td><span class="missing-mandatory-field">{{ _("Reference to the original supply missing. It is required on a tax credit note.") }}</span></td></tr>
 		{% endif %}
 		<tr>

@@ -530,9 +530,7 @@ class PintAEBuilder:
 	def _references(self, root):
 		preceding = self._preceding_invoice() if self.is_credit_note else None
 		if preceding:
-			original = frappe.db.get_value(
-				"Sales Invoice", preceding, ["name", "posting_date"], as_dict=True
-			)
+			original = frappe.db.get_value("Sales Invoice", preceding, ["name", "posting_date"], as_dict=True)
 			billing = _add(root, "cac", "BillingReference")
 			reference = _add(billing, "cac", "InvoiceDocumentReference")
 			_add(reference, "cbc", "ID", original.name)

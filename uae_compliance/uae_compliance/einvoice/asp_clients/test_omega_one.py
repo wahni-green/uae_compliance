@@ -307,6 +307,19 @@ class TestOmegaOne(EInvoiceTestCase):
 		with patch(REQUEST, FakeOmega(answers)):
 			self.assertRaises(ProviderRejectedError, self.provider.submit, credit, "LOG-3")
 
+	def test_a_volume_discount_credit_note_is_refused_without_searching_invoices(self):
+		"""No preceding number (a volume discount credit note, which covers a period rather than one
+		invoice) must refuse outright, never search `/sales-invoices` for a match: `None` there could
+		otherwise match an unrelated invoice that also has no `reference`."""
+		document = self.document()
+		model = {**document.model, "credit_note": {"preceding_number": None}}
+		credit = OutgoingDocument(number="SINV-2", uuid="u", xml=b"", model=model)
+		fake = FakeOmega({("GET", "/credit-notes"): page([])})
+		with patch(REQUEST, fake):
+			self.assertRaises(ProviderRejectedError, self.provider.submit, credit, "LOG-3")
+
+		self.assertEqual(fake.paths(), ["GET /credit-notes"])
+
 	def test_a_credit_note_waits_for_an_invoice_that_is_not_sent_yet(self):
 		document = self.document()
 		model = {**document.model, "credit_note": {"preceding_number": "SINV-9"}}

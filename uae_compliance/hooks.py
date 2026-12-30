@@ -330,6 +330,7 @@ jinja = {
 		"uae_compliance.uae_compliance.utils.qr_code.get_tax_invoice_qr_code",
 		"uae_compliance.uae_compliance.utils.print_data.get_tax_invoice_data",
 		"uae_compliance.uae_compliance.utils.print_data.get_credit_note_values",
+		"uae_compliance.uae_compliance.utils.print_data.is_volume_discount_credit_note",
 	]
 }
 

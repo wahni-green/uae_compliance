@@ -1,6 +1,7 @@
 import frappe
 from frappe.utils import flt, get_datetime, get_time, getdate
 
+from uae_compliance.uae_compliance.constants.pint_ae import VOLUME_DISCOUNT_REASON_CODE
 from uae_compliance.uae_compliance.utils.tax_account import (
 	get_item_wise_vat_rates,
 	get_output_vat_account,
@@ -100,6 +101,12 @@ def get_issue_order(row) -> tuple:
 	"""Sort key for the order credit notes were issued in. Posting times come back from the database
 	as timedeltas and from documents as strings, so they are normalized before being compared."""
 	return (getdate(row.posting_date), get_time(row.posting_time or "00:00:00"), get_datetime(row.creation))
+
+
+def is_volume_discount_credit_note(doc) -> bool:
+	"""A volume discount credit note covers a period, not one invoice, so it carries no Original
+	Invoice by design (rule ibr-055-ae): the print format must not warn that one is missing."""
+	return doc.get("uae_credit_note_reason_code") == VOLUME_DISCOUNT_REASON_CODE
 
 
 def get_credit_note_values(doc) -> dict:
