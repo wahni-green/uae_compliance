@@ -4,6 +4,7 @@ from frappe.utils import date_diff, flt, getdate
 
 from uae_compliance.uae_compliance.constants import TAX_INVOICE_ISSUE_DAYS
 from uae_compliance.uae_compliance.constants.einvoice import STATUS_INVALID
+from uae_compliance.uae_compliance.constants.pint_ae import VOLUME_DISCOUNT_REASON_CODE
 from uae_compliance.uae_compliance.einvoice.scope import get_setting_if_required
 from uae_compliance.uae_compliance.overrides.sales_schemes import (
 	validate_margin_scheme,
@@ -270,8 +271,14 @@ def set_original_invoice(doc) -> None:
 
 
 def validate_original_invoice(doc) -> None:
-	"""The e-invoice of a credit note refers to the invoice it credits."""
-	if doc.get("is_return") and not get_original_invoice(doc):
+	"""The e-invoice of a credit note refers to the invoice it credits, except for a volume discount
+	credit note, which covers a period rather than one invoice (PINT AE's Preceding Invoice Reference
+	is optional, 0..n, on a credit note)."""
+	if (
+		doc.get("is_return")
+		and doc.get("uae_credit_note_reason_code") != VOLUME_DISCOUNT_REASON_CODE
+		and not get_original_invoice(doc)
+	):
 		frappe.throw(
 			_("Select the Original Invoice: the e-invoice of a credit note must refer to it."),
 			title=_("Original Invoice Missing"),

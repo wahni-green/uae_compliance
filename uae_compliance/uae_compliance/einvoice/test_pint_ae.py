@@ -764,6 +764,36 @@ class TestValidators(EInvoiceTestCase):
 
 		self.assertIn("reason code", " ".join(validate_xml(build_xml(credit)[0])))
 
+	def test_a_volume_discount_credit_note_needs_no_invoice_reference(self):
+		"""A volume discount credit note covers a period, not one invoice (PINT AE's Preceding
+		Invoice Reference is optional, 0..n, on a credit note)."""
+		credit = self.invoice(
+			[{"item_code": "_Test EInv Service", "rate": 1000, "qty": -1}],
+			is_return=1,
+			uae_credit_note_reason="Volume discount",
+			uae_credit_note_reason_code="VD",
+		)
+		errors = " ".join(validate_xml(build_xml(credit)[0]))
+		self.assertNotIn("must refer to the invoice", errors)
+
+	def test_a_volume_discount_credit_note_omits_the_invoice_reference_even_if_one_is_chosen(self):
+		"""Rule ibr-055-ae forbids a Preceding Invoice Reference on a volume discount credit note:
+		it must be left out even where an Original Invoice happens to be set on the document."""
+		from erpnext.controllers.sales_and_purchase_return import make_return_doc
+
+		original = self.invoice(submit=True)
+		credit = make_return_doc("Sales Invoice", original.name)
+		credit.uae_emirate = "Dubai"
+		credit.uae_credit_note_reason = "Volume discount"
+		credit.uae_credit_note_reason_code = "VD"
+		credit.items[0].qty = -1
+		credit.insert()
+		self.assertEqual(credit.uae_original_invoice, original.name)
+
+		xml, _bytes, _summary = self.build(credit)
+		self.assertEqual(_find(xml, "cac:BillingReference"), [])
+		self.assertEqual(validate_xml(build_xml(credit)[0]), [])
+
 	def test_raise_if_invalid(self):
 		xml = etree.fromstring(build_xml(self.invoice())[0])
 		_find(xml, "cbc:UUID")[0].text = ""

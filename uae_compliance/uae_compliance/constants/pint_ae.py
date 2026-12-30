@@ -83,13 +83,14 @@ EXEMPTION_REASONS = {
 }
 
 # Credit note reason codes (BTAE-03).
+VOLUME_DISCOUNT_REASON_CODE = "VD"
 CREDIT_REASONS = {
 	"DL8.61.1.A": "The supply was cancelled",
 	"DL8.61.1.B": "The tax treatment changed because the nature of the supply changed",
 	"DL8.61.1.C": "The agreed consideration was altered (for example bad debt relief)",
 	"DL8.61.1.D": "Goods or services were returned and the consideration returned",
 	"DL8.61.1.E": "Tax was charged or the tax treatment applied in error",
-	"VD": "Volume discount",
+	VOLUME_DISCOUNT_REASON_CODE: "Volume discount",
 }
 CREDIT_REASON_SELECT_OPTIONS = "\n" + "\n".join(CREDIT_REASONS)
 

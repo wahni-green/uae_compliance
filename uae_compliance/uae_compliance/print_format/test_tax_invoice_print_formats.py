@@ -239,6 +239,33 @@ class TestTaxCreditNote(FrappeTestCase):
 	def test_a_return_without_e_invoicing_needs_no_reason(self):
 		self._return(reason="").submit()
 
+	def test_a_volume_discount_note_shows_the_difference_with_no_original_or_corrected_value(self):
+		"""A volume discount credit note covers a period, not one invoice: it has no original value
+		to start from and none to correct, but the amount it credits and the tax on it are its own
+		figures and are shown like any other credit note's."""
+		from erpnext.controllers.sales_and_purchase_return import make_return_doc
+
+		doc = make_return_doc("Sales Invoice", self.original.name)
+		doc.uae_emirate = "Dubai"
+		doc.uae_credit_note_reason = "Volume discount"
+		doc.uae_credit_note_reason_code = "VD"
+		doc.return_against = None
+		doc.items[0].qty = -1
+		doc.insert()
+		doc.submit()
+
+		values = get_credit_note_values(doc)
+		self.assertIsNone(values["original_value"])
+		self.assertIsNone(values["corrected_value"])
+		self.assertEqual(values["difference"], -100)
+		self.assertAlmostEqual(values["tax_on_difference"], -5.0, places=2)
+
+		html = _print(doc, "UAE Tax Credit Note")
+		self.assertNotIn("Reference to the original supply missing", html)
+		self.assertNotIn("Original Value (excl. VAT)", html)
+		self.assertIn("Difference (excl. VAT)", html)
+		self.assertIn("Tax on the Difference", html)
+
 	def test_credit_note_values(self):
 		doc = self._return()
 		doc.submit()

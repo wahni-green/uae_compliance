@@ -1,6 +1,7 @@
 import frappe
 from frappe.utils import flt, get_datetime, get_time, getdate
 
+from uae_compliance.uae_compliance.constants.pint_ae import VOLUME_DISCOUNT_REASON_CODE
 from uae_compliance.uae_compliance.utils.tax_account import (
 	get_item_wise_vat_rates,
 	get_output_vat_account,
@@ -102,6 +103,12 @@ def get_issue_order(row) -> tuple:
 	return (getdate(row.posting_date), get_time(row.posting_time or "00:00:00"), get_datetime(row.creation))
 
 
+def is_volume_discount_credit_note(doc) -> bool:
+	"""A volume discount credit note covers a period, not one invoice, so it carries no Original
+	Invoice by design (rule ibr-055-ae): the print format must not warn that one is missing."""
+	return doc.get("uae_credit_note_reason_code") == VOLUME_DISCOUNT_REASON_CODE
+
+
 def get_credit_note_values(doc) -> dict:
 	"""Figures a tax credit note must show (ER Art 60(1)), in company currency (AED): the original
 	value, the corrected value, the difference and the tax on the difference. Several credit notes
@@ -109,20 +116,31 @@ def get_credit_note_values(doc) -> dict:
 
 	The starting value is stored on the credit note when it is submitted, so reprinting it never
 	changes with the order other credit notes were drafted in. A draft shows a live preview of the
-	value left after the credit notes submitted so far."""
-	if not get_original_invoice(doc):
-		return {}
+	value left after the credit notes submitted so far.
+
+	A volume discount credit note covers a period, not one invoice, so it has no original value to
+	start from, and none to correct: original_value and corrected_value are None. The difference
+	(the amount credited) and the tax on it are its own figures and are always returned."""
+	difference = flt(doc.get("base_net_total"))
+	tax_on_difference = get_output_vat_amount(doc, base=True)
+
+	original = get_original_invoice(doc)
+	if not original:
+		return {
+			"original_value": None,
+			"difference": difference,
+			"corrected_value": None,
+			"tax_on_difference": tax_on_difference,
+		}
 
 	if doc.get("docstatus") == 1:
 		before = flt(doc.get("uae_credit_note_original_value"))
 	else:
 		before = get_value_before_credit_note(doc)
 
-	difference = flt(doc.get("base_net_total"))
-
 	return {
 		"original_value": before,
 		"difference": difference,
 		"corrected_value": before + difference,
-		"tax_on_difference": get_output_vat_amount(doc, base=True),
+		"tax_on_difference": tax_on_difference,
 	}

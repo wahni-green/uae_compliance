@@ -427,6 +427,15 @@ class TestOriginalInvoice(FrappeTestCase):
 		doc = self.credit_note().insert()
 		self.assertRaisesRegex(frappe.ValidationError, "Select the Original Invoice", doc.submit)
 
+	def test_a_volume_discount_credit_note_needs_none(self):
+		"""A volume discount credit note covers a period, not one invoice: PINT AE's Preceding
+		Invoice Reference is optional on a credit note, so it is exempt from this app's stricter
+		default rule."""
+		self.enable_einvoicing()
+		doc = self.credit_note()
+		doc.uae_credit_note_reason_code = "VD"
+		doc.insert().submit()
+
 	def test_a_credit_note_without_e_invoicing_needs_none(self):
 		self.credit_note().insert().submit()
 

@@ -217,6 +217,9 @@
 			<td>{{ _("Corrected Value (excl. VAT)") }}</td>
 			<td>{{ m(values.corrected_value) }}</td>
 		</tr>
+		{% elif not is_volume_discount_credit_note(doc) %}
+		<tr><td><span class="missing-mandatory-field">{{ _("Reference to the original supply missing. It is required on a tax credit note.") }}</span></td></tr>
+		{% endif %}
 		<tr>
 			<td>{{ _("Difference (excl. VAT)") }}</td>
 			<td>{{ m(values.difference) }}</td>
@@ -231,9 +234,6 @@
 				{% endif %}
 			</td>
 		</tr>
-		{% else %}
-		<tr><td><span class="missing-mandatory-field">{{ _("Reference to the original supply missing. It is required on a tax credit note.") }}</span></td></tr>
-		{% endif %}
 		<tr>
 			<td>{{ _("Reason") }} / <span lang="ar">السبب</span></td>
 			<td>

@@ -111,7 +111,9 @@ class PayloadBuilder:
 		return self.model.get("due_date") or self.model["issue_date"]
 
 	def _billing_reference(self) -> list[dict]:
-		if not self.credit:
+		# A volume discount credit note has no preceding number: it covers a period rather than one
+		# invoice, and must carry no Billing Reference at all (rule ibr-055-ae), not one with an empty ID.
+		if not self.credit or not self.credit.get("preceding_number"):
 			return []
 
 		return [
