@@ -49,6 +49,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 	REVERSE_CHARGE_CODE,
 	REVERSE_CHARGE_NATURE_CODES,
 	UTC_OFFSET,
+	VOLUME_DISCOUNT_REASON_CODE,
 )
 from uae_compliance.uae_compliance.einvoice.exceptions import EInvoiceNotSupportedError
 from uae_compliance.uae_compliance.einvoice.unit_codes import get_unit_code
@@ -345,7 +346,7 @@ class PintAEBuilder:
 			"buyer_reference": doc.get("po_no"),
 			"credit_note": {
 				"reason_code": doc.get("uae_credit_note_reason_code"),
-				"preceding_number": get_original_invoice(doc),
+				"preceding_number": self._preceding_invoice(),
 				"preceding_date": self._preceding_date(),
 			}
 			if self.is_credit_note
@@ -409,8 +410,17 @@ class PintAEBuilder:
 
 		return None
 
+	def _preceding_invoice(self) -> str | None:
+		"""The invoice a credit note credits, for its Billing Reference. A volume discount credit note
+		covers a period rather than one invoice, and rule ibr-055-ae forbids it from carrying one at
+		all, so this is never reported for that reason regardless of what Original Invoice holds."""
+		if self.doc.get("uae_credit_note_reason_code") == VOLUME_DISCOUNT_REASON_CODE:
+			return None
+
+		return get_original_invoice(self.doc)
+
 	def _preceding_date(self):
-		original = get_original_invoice(self.doc)
+		original = self._preceding_invoice()
 		if not original:
 			return None
 
@@ -518,10 +528,10 @@ class PintAEBuilder:
 			_add(response, "cbc", "ResponseCode", doc.get("uae_credit_note_reason_code") or "")
 
 	def _references(self, root):
-		doc = self.doc
-		if self.is_credit_note and get_original_invoice(doc):
+		preceding = self._preceding_invoice() if self.is_credit_note else None
+		if preceding:
 			original = frappe.db.get_value(
-				"Sales Invoice", get_original_invoice(doc), ["name", "posting_date"], as_dict=True
+				"Sales Invoice", preceding, ["name", "posting_date"], as_dict=True
 			)
 			billing = _add(root, "cac", "BillingReference")
 			reference = _add(billing, "cac", "InvoiceDocumentReference")

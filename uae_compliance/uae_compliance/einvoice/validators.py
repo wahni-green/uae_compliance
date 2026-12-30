@@ -29,6 +29,7 @@ from uae_compliance.uae_compliance.constants.pint_ae import (
 	PINT_TRN_PATTERN,
 	PROFILE_ID,
 	REVERSE_CHARGE_NATURE_CODES,
+	VOLUME_DISCOUNT_REASON_CODE,
 )
 from uae_compliance.uae_compliance.einvoice.pint_ae_builder import NAMESPACES, ROOTS
 
@@ -399,9 +400,17 @@ def _check_currency(xml) -> list[str]:
 def _check_conditional(xml, is_credit_note: bool, line_tag: str) -> list[str]:
 	errors = []
 	if is_credit_note:
-		if not _x(xml, "cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID"):
-			errors.append(_("A credit note must refer to the invoice it credits."))
 		reason = _text(xml, "cac:DiscrepancyResponse/cbc:ResponseCode")
+		has_reference = bool(_x(xml, "cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID"))
+		# Rule ibr-055-ae: a credit note must refer to the invoice it credits, except a volume
+		# discount one, which covers a period rather than one invoice and must NOT refer to one.
+		if reason == VOLUME_DISCOUNT_REASON_CODE:
+			if has_reference:
+				errors.append(
+					_("A volume discount credit note must not refer to an invoice: it covers a period.")
+				)
+		elif not has_reference:
+			errors.append(_("A credit note must refer to the invoice it credits."))
 		if reason not in CREDIT_REASONS:
 			errors.append(
 				_("A credit note needs a reason code from the list ({0}).").format(", ".join(CREDIT_REASONS))
