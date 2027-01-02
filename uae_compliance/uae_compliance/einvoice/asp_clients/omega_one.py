@@ -55,6 +55,8 @@ WEBHOOK_EVENTS = ["document.sent", "document.failed", "purchase_invoice.received
 class OmegaOneASP(ASPClient):
 	name = "Omega One"
 	required_settings = ("endpoint_url", "client_secret")
+	#: Set by register_webhook: the webhook to test.
+	webhook_id: int | None = None
 
 	# ------------------------------------------------------------------ the interface
 
@@ -116,9 +118,12 @@ class OmegaOneASP(ASPClient):
 
 		return documents
 
-	def register_webhook(self, url: str) -> tuple[str, str]:
+	def register_webhook(self, url: str) -> str:
 		"""Make Omega One call `url`. The signing secret is only shown when it is made, so a webhook we
-		already have for the address gets a new one instead of a second webhook being added."""
+		already have for the address gets a new one instead of a second webhook being added.
+
+		The test call is a separate step (`test_webhook`): it is another request to this site, so its
+		caller must keep the secret, and commit it, before making that call."""
 		webhook = {"url": url, "events": WEBHOOK_EVENTS, "isActive": True}
 		held = next((hook for hook in self._pages("/webhooks", {}) if hook["url"] == url), None)
 		if held:
@@ -127,13 +132,14 @@ class OmegaOneASP(ASPClient):
 		else:
 			saved = self._request("POST", "/webhooks", json={"name": "UAE Compliance", **webhook})["data"]
 
-		return saved["signingSecret"], self._test_webhook(saved["id"])
+		self.webhook_id = saved["id"]
+		return saved["signingSecret"]
 
-	def _test_webhook(self, webhook_id: int) -> str:
+	def test_webhook(self) -> str:
 		"""Omega One's test call, as text. A test that cannot be made is reported, not raised: the secret
 		was already changed at Omega One, so the caller must still get it to keep it."""
 		try:
-			tested = self._request("POST", f"/webhooks/{webhook_id}/test")["data"]
+			tested = self._request("POST", f"/webhooks/{self.webhook_id}/test")["data"]
 		except Exception as e:
 			return _("the test call could not be made ({0})").format(str(e)[:200])
 

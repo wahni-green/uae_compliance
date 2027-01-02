@@ -139,11 +139,13 @@ def webhook_url(setting: str, extra: dict) -> str:
 
 @frappe.whitelist()
 def register_webhook(setting: str) -> str:
-	"""Make the webhook for a company row at the provider and keep its secret."""
+	"""Make the webhook for a company row at the provider, keep its secret, and have Omega One test the
+	address."""
 	frappe.only_for("System Manager")
 	row = frappe.get_doc(SETTING, setting)
+	client = get_client(row.company)
 	try:
-		secret, tested = get_client(row.company).register_webhook(
+		secret = client.register_webhook(
 			webhook_url(setting, json.loads(row.extra_config) if row.extra_config else {})
 		)
 	except EInvoiceError as e:
@@ -151,4 +153,8 @@ def register_webhook(setting: str) -> str:
 		frappe.throw(str(e), title=_("Webhook Not Registered"))
 
 	set_encrypted_password(SETTING, setting, secret, "webhook_secret")
+	# Omega One's test call is another request to this site that needs the secret: it can only read it
+	# once it has been committed.
+	frappe.db.commit()  # nosemgrep
+	tested = client.test_webhook()
 	return _("Webhook registered. Omega One's test call: {0}").format(tested)

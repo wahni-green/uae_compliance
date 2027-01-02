@@ -18,6 +18,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, get_url
 from frappe.utils.password import get_decrypted_password, set_encrypted_password
+from werkzeug.wrappers import Response
 
 from uae_compliance.uae_compliance.constants.einvoice import STATUS_FAILED, STATUS_GENERATED, STATUS_INVALID
 from uae_compliance.uae_compliance.einvoice.exceptions import EInvoiceError
@@ -89,13 +90,18 @@ def receive(setting: str | None = None):
 
 def _answer_challenge(secret: str | None, notice: dict):
 	"""Prove that we hold the secret by signing the challenge. Only a challenge of the shape Tronstride
-	sends is signed, so this cannot be used to sign anything else."""
+	sends is signed, so this cannot be used to sign anything else.
+
+	Tronstride reads `challenge` and `signature` from the top of the JSON body, not nested under
+	`message` as a whitelisted method's plain return value would be, so a signed challenge is answered
+	with a `Response` directly."""
 	challenge = (notice.get("data") or {}).get("challenge")
 	if not secret or not isinstance(challenge, str) or not CHALLENGE.match(challenge):
 		frappe.local.response["http_status_code"] = 401
 		return {"status": "refused"}
 
-	return {"challenge": challenge, "signature": _sign(secret, challenge.encode())}
+	body = {"challenge": challenge, "signature": _sign(secret, challenge.encode())}
+	return Response(json.dumps(body), mimetype="application/json")
 
 
 def _queue(row, notice: dict) -> None:
