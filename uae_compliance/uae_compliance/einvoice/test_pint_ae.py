@@ -496,9 +496,7 @@ class TestValidators(EInvoiceTestCase):
 		self.assertEqual(validate_xml(xml_bytes), [])
 
 	def test_a_seller_without_a_trn_or_legal_registration_is_invalid(self):
-		frappe.db.set_value(
-			"Company", self.company, {"uae_trn": "", "uae_legal_registration_id": ""}
-		)
+		frappe.db.set_value("Company", self.company, {"uae_trn": "", "uae_legal_registration_id": ""})
 		errors = validate_xml(build_xml(self.invoice())[0])
 		self.assertIn(
 			"The seller has no VAT registration number (TRN) or legal registration identifier.", errors
