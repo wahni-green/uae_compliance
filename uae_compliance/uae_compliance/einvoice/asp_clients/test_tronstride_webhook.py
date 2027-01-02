@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import json
 import time
 from unittest.mock import MagicMock, patch
 
@@ -54,7 +55,9 @@ class TestChallenge(FrappeTestCase):
 
 	def test_the_challenge_is_echoed_with_its_signature(self):
 		expected = hmac.new(SECRET.encode(), CHALLENGE.encode(), hashlib.sha256).hexdigest()
-		self.assertEqual(self.answer(), {"challenge": CHALLENGE, "signature": expected})
+		response = self.answer()
+		self.assertEqual(response.mimetype, "application/json")
+		self.assertEqual(json.loads(response.get_data()), {"challenge": CHALLENGE, "signature": expected})
 
 	def test_nothing_that_could_pass_for_a_signed_event_is_signed(self):
 		# "<timestamp>.<body>" is what an event signature covers: signing it for a caller would forge one.
@@ -176,8 +179,9 @@ class TestReceiver(FrappeTestCase):
 		)
 		self.call(body=body, signature="none")
 
-		self.assertEqual(self.answer["challenge"], CHALLENGE)
-		self.assertEqual(len(self.answer["signature"]), 64)
+		answered = json.loads(self.answer.get_data())
+		self.assertEqual(answered["challenge"], CHALLENGE)
+		self.assertEqual(len(answered["signature"]), 64)
 		self.queued.assert_not_called()
 
 	def test_a_row_that_is_disabled_gone_or_another_provider_answers_410(self):

@@ -51,19 +51,18 @@ class TestRegistration(FrappeTestCase):
 		)
 		self.test_call = reply({"result": "ok", "message": "Answered 200"})
 
-	def test_a_new_webhook_is_made_and_tested(self):
+	def test_a_new_webhook_is_made(self):
 		fake = FakeOmega(
 			{
 				("GET", "/webhooks"): reply([]),
 				("POST", "/webhooks"): reply({"id": 5, "signingSecret": "whsec_new"}),
-				("POST", "/webhooks/5/test"): self.test_call,
 			}
 		)
 		with patch(REQUEST, fake):
-			secret, tested = self.provider.register_webhook(URL)
+			secret = self.provider.register_webhook(URL)
 
 		self.assertEqual(secret, "whsec_new")
-		self.assertEqual(tested, "ok: Answered 200")
+		self.assertEqual(self.provider.webhook_id, 5)
 		sent = fake.calls[1][2]["json"]
 		self.assertEqual(sent["url"], URL)
 		self.assertIn("document.sent", sent["events"])
@@ -74,16 +73,29 @@ class TestRegistration(FrappeTestCase):
 				("GET", "/webhooks"): reply([{"id": 5, "url": URL}]),
 				("PUT", "/webhooks/5"): reply({"id": 5}),
 				("POST", "/webhooks/5/rotate-secret"): reply({"id": 5, "signingSecret": "whsec_new"}),
-				("POST", "/webhooks/5/test"): self.test_call,
 			}
 		)
 		with patch(REQUEST, fake):
-			secret, _tested = self.provider.register_webhook(URL)
+			secret = self.provider.register_webhook(URL)
 
 		self.assertEqual(secret, "whsec_new")
 		self.assertNotIn("POST /webhooks", fake.paths())
 
-	def test_the_secret_is_returned_when_the_test_call_fails(self):
+	def test_webhook_is_tested_once_registered(self):
+		fake = FakeOmega(
+			{
+				("GET", "/webhooks"): reply([]),
+				("POST", "/webhooks"): reply({"id": 5, "signingSecret": "whsec_new"}),
+				("POST", "/webhooks/5/test"): self.test_call,
+			}
+		)
+		with patch(REQUEST, fake):
+			self.provider.register_webhook(URL)
+			tested = self.provider.test_webhook()
+
+		self.assertEqual(tested, "ok: Answered 200")
+
+	def test_the_test_call_failing_is_reported_not_raised(self):
 		fake = FakeOmega(
 			{
 				("GET", "/webhooks"): reply([]),
@@ -92,9 +104,9 @@ class TestRegistration(FrappeTestCase):
 			}
 		)
 		with patch(REQUEST, fake):
-			secret, tested = self.provider.register_webhook(URL)
+			self.provider.register_webhook(URL)
+			tested = self.provider.test_webhook()
 
-		self.assertEqual(secret, "whsec_new")
 		self.assertIn("could not be made", tested)
 
 	def test_a_host_omega_has_not_opened_says_so(self):
