@@ -488,6 +488,22 @@ class TestValidators(EInvoiceTestCase):
 		)
 		self.assertEqual(validate_xml(build_xml(doc)[0]), [])
 
+	def test_a_seller_without_a_trn_but_with_a_legal_registration_passes(self):
+		"""A seller not VAT-registered (no TRN) is still valid, identified by its TIN and legal
+		registration (trade licence) alone; the builder omits PartyTaxScheme in that case."""
+		frappe.db.set_value("Company", self.company, "uae_trn", "")
+		xml_bytes, _summary = build_xml(self.invoice())
+		self.assertEqual(validate_xml(xml_bytes), [])
+
+	def test_a_seller_without_a_trn_or_legal_registration_is_invalid(self):
+		frappe.db.set_value(
+			"Company", self.company, {"uae_trn": "", "uae_legal_registration_id": ""}
+		)
+		errors = validate_xml(build_xml(self.invoice())[0])
+		self.assertIn(
+			"The seller has no VAT registration number (TRN) or legal registration identifier.", errors
+		)
+
 	def _problems(self, mutate) -> list[str]:
 		xml = etree.fromstring(build_xml(self.invoice())[0])
 		mutate(xml)

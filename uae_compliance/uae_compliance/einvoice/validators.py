@@ -140,10 +140,15 @@ def _check_parties(xml) -> list[str]:
 			errors.append(
 				_("The {0} TRN {1} must be 15 digits, starting with 1 and ending with 03.").format(label, trn)
 			)
-		# A seller always has a TRN. A domestic buyer has a TRN or at least a legal registration; a
-		# buyer abroad has neither to give.
-		if not trn and (not is_buyer or (is_domestic and not legal_id)):
-			errors.append(_("The {0} has no VAT registration number (TRN).").format(label))
+		# A seller has a TRN or at least a legal registration, for one not VAT-registered (the builder
+		# omits PartyTaxScheme in that case). A domestic buyer is the same; a buyer abroad has neither
+		# to give.
+		if not trn and not legal_id and (not is_buyer or is_domestic):
+			errors.append(
+				_("The {0} has no VAT registration number (TRN) or legal registration identifier.").format(
+					label
+				)
+			)
 
 		# Rule ibr-135-ae: a buyer without a TIN of its own gives a buyer identifier or a TRN, unless
 		# the document is an export.
