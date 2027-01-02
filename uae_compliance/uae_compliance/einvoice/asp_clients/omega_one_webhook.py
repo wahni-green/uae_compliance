@@ -45,7 +45,12 @@ def valid_signature(
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 def receive(setting: str | None = None):
 	"""The address Omega One calls. `setting` is the company row the webhook was made for, which has the
-	secret to check the signature with."""
+	secret to check the signature with.
+
+	Omega One's calls carry a JSON body, which makes Frappe's `form_dict` (and so this kwarg) come from
+	that body alone, the query string dropped; `setting` only ever travels in the query string, so it is
+	read from there directly."""
+	setting = setting or frappe.local.request.args.get("setting")
 	row = frappe.db.get_value(SETTING, setting, ["company", "provider", "enabled"], as_dict=True)
 	if not row or row.provider != PROVIDER or not row.enabled:
 		# Gone: Omega One stops retrying.

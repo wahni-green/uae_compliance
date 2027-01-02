@@ -53,7 +53,12 @@ def valid_signature(secret: str, header: str | None, body: bytes, now: float | N
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 def receive(setting: str | None = None):
 	"""The address Tronstride calls. `setting` is the company row the subscription was made for, which
-	has the secret to check the signature with."""
+	has the secret to check the signature with.
+
+	Tronstride's calls carry a JSON body, which makes Frappe's `form_dict` (and so this kwarg) come from
+	that body alone, the query string dropped; `setting` only ever travels in the query string, so it is
+	read from there directly."""
+	setting = setting or frappe.local.request.args.get("setting")
 	row = frappe.db.get_value(SETTING, setting, ["company", "provider", "enabled", "client_id"], as_dict=True)
 	if not row or row.provider != PROVIDER or not row.enabled:
 		frappe.local.response["http_status_code"] = 410
